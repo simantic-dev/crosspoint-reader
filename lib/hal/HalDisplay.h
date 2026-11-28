@@ -71,6 +71,8 @@ class HalDisplay {
   // True when displayBufferAsync() genuinely overlaps (panel driver defers);
   // false where it falls back to a blocking refresh.
   bool supportsAsyncRefresh() const;
+  // True while a deferred (async) refresh is still in flight on the panel.
+  bool isRefreshPending() const;
 
   // Output polarity. The framebuffer remains in normal polarity; inversion is
   // applied by the display driver while sending it to the panel.
@@ -81,6 +83,10 @@ class HalDisplay {
   void deepSleep();
   // Power the panel down between frames, keeping its image; the next paint wakes it.
   void controllerIdle();
+
+  // Install the slice hook that replaces the BUSY poll delay on proven-long
+  // waits (see EpdBus::setBusyWaitSliceHook for the contract)
+  void setBusyWaitSliceHook(bool (*sliceHook)(int8_t busyPin, uint8_t busyLevel));
 
   // Access to frame buffer
   uint8_t* getFrameBuffer() const;

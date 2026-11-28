@@ -85,6 +85,11 @@ bool HalDisplay::isInverted() const { return einkDisplay.isInverted(); }
 void HalDisplay::deepSleep() { einkDisplay.deepSleep(); }
 
 void HalDisplay::controllerIdle() { einkDisplay.controllerIdle(); }
+bool HalDisplay::isRefreshPending() const { return einkDisplay.isRefreshPending(); }
+
+void HalDisplay::setBusyWaitSliceHook(bool (*sliceHook)(int8_t busyPin, uint8_t busyLevel)) {
+  einkDisplay.setBusyWaitSliceHook(sliceHook);
+}
 
 uint8_t* HalDisplay::getFrameBuffer() const { return einkDisplay.getFrameBuffer(); }
 
