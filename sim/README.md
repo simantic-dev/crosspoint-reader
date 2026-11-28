@@ -5,6 +5,8 @@ Simantic's fork of CrossPoint, kept as a simulation showcase. The `sim/` directo
 SSD1677 e-paper panel, and drives the front buttons. Nothing here is offered back or posted upstream. The firmware
 sources are unchanged; there are no firmware edits.
 
+Same reader, other firmware: [PebbleOS on the simulated X4](https://github.com/simantic-dev/pebble-sim/pull/7) uses these board files.
+
 **Status: boots, finds the SD card, shows the home screen and the file browser, opens an EPUB and turns pages
 with the simulated buttons.** Every image below is a real panel frame from the run (dumped from the panel peer's BW
 RAM at each display refresh), not a mock-up.
