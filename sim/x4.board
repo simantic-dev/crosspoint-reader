@@ -21,3 +21,10 @@ btn: Scripted.ScriptedGpioPeer @ none
     config: "{\"idle\": {\"0\": 1}, \"holds\": [{\"line\": 0, \"at_ms\": 1, \"for_ms\": 1500, \"level\": 0}]}"
     numberOfGpios: 1
     0 -> gpio@3
+
+# USB detect (GPIO20): the board's VBUS divider holds it low while no cable is plugged in.
+vbus: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 0}, \"holds\": []}"
+    numberOfGpios: 1
+    0 -> gpio@20
