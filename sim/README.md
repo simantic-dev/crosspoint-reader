@@ -69,6 +69,26 @@ portrait page. Workarounds on current `sim`:
   per pixel ({NEW, OLD} bits, CDI DDX table) and dumps 8-bit levels. The ink response (18 frames for a full swing,
   linear, clamped) is a modelled simplification, not measured on the glass.
 
+**More ESP32-S3 boards**: `sim/<board>.factory.bin` is `pio run -e <board>` at commit 1ecda606, booted by
+`sim/<board>.yaml` on `sim/<board>.board` (pins and addresses from the BoardConfig.h profile named in each board file).
+Each one boots, opens demo.epub and turns to page 2 with the board's own page key; `sim/test.sh` checks them.
+
+| Board (env) | Panel | SD | Navigation, page key | RTC, IMU, battery |
+| --- | --- | --- | --- | --- |
+| Xteink X4 Classic (`x4c`) | UC8179 (VER probe id 01) | SDMMC 1-bit | buttons OK, DOWN GPIO7 | BM8563, QMI8658, CW2017 |
+| Waveshare ESP32-S3-ePaper-3.97 (`ws397`) | SSD1677, rail = AXP2101 ALDO3 | SDMMC 4-bit | buttons OK, DOWN GPIO6 | PCF85063, QMI8658, AXP2101 |
+| Metalio E-Ink 4 (`metalio_eink4`) | SSD1677 | SDMMC 1-bit | CST816S taps, NEXT cover key | PCF8563, SC7A20H, BQ27220 |
+| M5Stack Paper Mono (`papermono`) | SSD1677, ROTATE_180 profile | SDMMC 4-bit | FT6336U taps, DOWN GPIO3 | RX8130CE, BMI270, M5PM1 |
+| Seeed Sticky (`sticky`) | SSD1677 (CMD 0x70 probe) | SPI, shares the panel bus | GT911 taps, DOWN GPIO6 | PCF8563, LSM6DS3, BQ27220 |
+
+- The X4 Classic reads the panel ID and, with no answer and no NVS `hw_calib/screenType`, assumes a UC8279, so the
+  board file carries the UC8179 variant; an SSD1677 X4C is only picked by a stock-written screenType.
+- The SSD1677 peer models data entry X decrement (a byte's MSB lands on the highest of its 8 pixels) and the 0x01
+  TB gate-scan flip, which the Paper Mono's 180-degree profile uses, and drives BUSY low from power-on (the Sticky
+  tells SSD1677 from SSD2677 by BUSY's idle level).
+- Paper Mono and Sticky taps need pyrite#7234 (touch INT/RST/power lines on the S3).
+- SSD1677 frames read as held with `sim/frame2png.py --transpose`.
+
 `sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
 the firmware sleeps as after a USB-power boot.
 

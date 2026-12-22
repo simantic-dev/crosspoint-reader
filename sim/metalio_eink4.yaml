@@ -1,0 +1,9 @@
+# Metalio E-Ink 4 walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub ->
+# NEXT cover key to page 2 (scripted CST816S touches in sim/metalio_eink4.board). Needs $SD_IMAGE (sim/test.sh
+# makes it).
+machines:
+  metalio_eink4:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: metalio_eink4.factory.bin
+    overlay: metalio_eink4.board
+timeout: 21

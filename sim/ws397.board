@@ -1,0 +1,36 @@
+# Waveshare ESP32-S3-ePaper-3.97 (ESP32-S3-WROOM-1-N16R8), pins and addresses from CrossPoint's freeink-sdk
+# BoardConfig.h WS_EPAPER_397. Peers in sim/peers are copies of simantic-dev/sim-fixtures ones.
+
+# microSD on the SDMMC host, 4-bit (CLK 16, CMD 17, D0-D3 15/7/8/18), the scripted card as on the X4 Pro.
+card: SD.ScriptedSdCard @ sdmmc
+    file: "sim/peers/sd_card.py"
+
+# SSD1677 800x480 panel on GP-SPI2 (SCK 11, MOSI 12, CS 10, DC 9, RST 46, BUSY 3). Its rail is the AXP2101's
+# ALDO3, which the firmware turns on over I2C before the panel init.
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/ssd1677.py"
+    numberOfGpios: 3
+    2 -> gpio@3
+
+# One I2C bus SDA 41 / SCL 42: AXP2101 PMIC + fuel gauge 0x34, PCF85063 RTC 0x51, QMI8658 IMU 0x6B.
+pmic: I2C.ScriptedI2cSlave @ i2c0 0x34
+    file: "sim/peers/axp2101.py"
+    config: "{\"battery_mv\": 3950, \"soc\": 72, \"vbus\": true}"
+
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x51
+    file: "sim/peers/pcf85063.py"
+    config: "{\"time\": \"2026-12-20T10:30:00\"}"
+
+imu: I2C.ScriptedI2cSlave @ i2c0 0x6B
+    file: "sim/peers/qmi8658.py"
+
+# Side keys, active low: OK GPIO5 at 4.7 s (Browse Files) and 6.5 s (demo.epub), DOWN GPIO6 at 13 s (next page).
+btn: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 1, \"1\": 1}, \"holds\": [{\"line\": 0, \"at_ms\": 4700, \"for_ms\": 150, \"level\": 0}, {\"line\": 0, \"at_ms\": 6500, \"for_ms\": 150, \"level\": 0}, {\"line\": 1, \"at_ms\": 13000, \"for_ms\": 150, \"level\": 0}]}"
+    numberOfGpios: 2
+    0 -> gpio@5
+    1 -> gpio@6
+
+gpio:
+    9 -> epd@1

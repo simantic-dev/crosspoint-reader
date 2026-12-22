@@ -1,0 +1,8 @@
+# Waveshare ESP32-S3-ePaper-3.97 walkthrough, deterministic, unpaced: boot -> Home -> OK (Browse Files) -> OK
+# (demo.epub) -> Down to page 2 (scripted buttons in sim/ws397.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  ws397:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: ws397.factory.bin
+    overlay: ws397.board
+timeout: 17
