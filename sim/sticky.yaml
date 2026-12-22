@@ -1,0 +1,8 @@
+# Seeed Sticky walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub -> DOWN key
+# to page 2 (scripted GT911 touches and keys in sim/sticky.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  sticky:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: sticky.factory.bin
+    overlay: sticky.board
+timeout: 17

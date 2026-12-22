@@ -1,41 +1,102 @@
 #!/bin/sh
-# Runs the committed X4 (ESP32-C3) CrossPoint image on the simulator, unpaced: boot -> Home -> FileBrowser ->
-# demo.epub -> two page turns (scripted ADC buttons, sim/pages.yaml). Pass = those activities were entered,
-# the reader saved page 2, and no fault lines. SD image is built from sim/mkepub.py with mtools.
-# In parallel, the X4 Pro (ESP32-S3) image: boot -> Home -> FileBrowser -> demo.epub by scripted GT911 taps,
-# one swipe to page 2 (sim/x4pro.yaml). Pass = the SDMMC card mounted, those activities, page 1 saved after
-# the swipe, the RTC read, the CW2017 gauge running, the UC8179 probe reading FLG 0x13 as on the real unit,
-# no fault or init-failed lines.
-# FRAMES=<dir> keeps the X4 Pro panel frames (PGM; sim/frame2png.py, rotate 90 deg clockwise to view).
+# Runs the committed CrossPoint images on the simulator, unpaced, two sims at a time:
+# - X4 (ESP32-C3): boot -> Home -> FileBrowser -> demo.epub -> two page turns (scripted ADC buttons, sim/pages.yaml).
+#   Pass = those activities were entered, the reader saved page 2, and no fault lines.
+# - X4 Pro (ESP32-S3): boot -> Home -> FileBrowser -> demo.epub by scripted GT911 taps, one swipe to page 2
+#   (sim/x4pro.yaml). Pass = the SDMMC card mounted, those activities, page 1 saved after the swipe, the RTC read,
+#   the CW2017 gauge running, the UC8179 probe reading FLG 0x13 as on the real unit, no fault or init-failed lines.
+# - X4 Classic, Waveshare ESP32-S3-ePaper-3.97, Metalio E-Ink 4, M5Stack Paper Mono, Seeed Sticky (ESP32-S3):
+#   boot -> Home -> FileBrowser -> demo.epub (buttons or touch taps) -> page 2 by the board's own page key
+#   (sim/<board>.yaml, sim/<board>.board). Pass = the board name, SD mounted, those activities, page 1 saved after
+#   the key, the RTC found and read, the IMU initialized, the gauge/PMIC read by the firmware (its battery level
+#   on the I2C trace), no fault or not-found lines.
+# SD images are built from sim/mkepub.py with mtools. FRAMES=<dir> keeps the S3 boards' panel frames in
+# <dir>/<board>/ (PGM; sim/frame2png.py: --transpose for the SSD1677 boards, rotate 90 deg clockwise for the
+# UC8179 ones, x4pro and x4c).
 cd "$(dirname "$0")/.." || exit 1
 SIM=${SIM:-sim}
 O=$(mktemp -d) || exit 1
 trap 'rm -rf "$O"' EXIT
-export EPD_DUMP="$O/epd" SD_IMAGE="$O/sd.img"
-mkdir "$O/sdc" "$O/pro"
+mkdir "$O/sdc"
 python3 sim/mkepub.py "$O/sdc/demo.epub" || exit 1
 printf 'Plain text file on the simulated card.\n' > "$O/sdc/notes.txt"
-mformat -C -i "$SD_IMAGE" -T 131072 -F -c 1 :: && mcopy -i "$SD_IMAGE" "$O/sdc/demo.epub" "$O/sdc/notes.txt" :: || exit 1
-cp "$SD_IMAGE" "$O/sd-pro.img"
-"$SIM" run --scenario sim/pages.yaml --ascii > "$O/uart.log" 2> "$O/sim.log" &
-x4=$!
-EPD_DUMP="$O/pro/epd" SD_IMAGE="$O/sd-pro.img" "$SIM" run --scenario sim/x4pro.yaml --ascii > "$O/pro-uart.log" 2> "$O/pro-sim.log"
-wait $x4
-[ -n "$FRAMES" ] && mkdir -p "$FRAMES" && cp "$O"/pro/*.pgm "$FRAMES"/
+mformat -C -i "$O/sd.img" -T 131072 -F -c 1 :: && mcopy -i "$O/sd.img" "$O/sdc/demo.epub" "$O/sdc/notes.txt" :: || exit 1
+
+run() { # <scenario> <board>: one run, with its own copy of the card, logs and frames under $O/<board>
+  mkdir "$O/$2" && cp "$O/sd.img" "$O/$2/sd.img"
+  EPD_DUMP="$O/$2/epd" SD_IMAGE="$O/$2/sd.img" "$SIM" run --scenario "sim/$1.yaml" --ascii \
+    --frames "$O/$2/i2c.frames" --frames-only i2c > "$O/$2/uart.log" 2> "$O/$2/sim.log"
+}
+# Two workers: at most two sims at once.
+(run pages x4; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
+w=$!
+run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky
+wait $w
+if [ -n "$FRAMES" ]; then
+  for b in x4pro x4c ws397 metalio_eink4 papermono sticky; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
+fi
+
 rc=0
+check() { # <label> <shell test>
+  if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; rc=1; fi
+}
+has() { # <board> <fixed string in its UART log>
+  grep -qF "$2" "$O/$1/uart.log"
+}
+battery() { # <board> <register write> <read reply>: the firmware read the gauge/PMIC and got the scripted level
+  grep -A1 "Wr addr=$2\$" "$O/$1/i2c.frames" | grep -qF "Rd addr=$3"
+}
+s3() { # <board> <Device name> <SD line>: what every S3 board walkthrough shows
+  for a in "Device: $2" "$3" "SDK RTC found" "RTC clock read:" \
+    "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do
+    check "$a" "has $1 '$a'"
+  done
+  check "IMU initialized" "has $1 'SDK IMU initialized' || has $1 'IMU has no gyroscope'"
+  check "page 1 saved after the page key" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=1' '$O/$1/uart.log'"
+  check "no fault or not-found lines" "! grep -qE 'RTC not found|IMU not found|SD card initialization failed|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/$1/uart.log' &&
+    ! grep -q 'callbacks raised' '$O/$1/sim.log'"
+}
+
 echo "X4 (ESP32-C3)"
 for a in "SD card detected" "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do
-  if grep -qF "$a" "$O/uart.log"; then echo "ok   $a"; else echo "FAIL $a"; rc=1; fi
+  check "$a" "has x4 '$a'"
 done
-if grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=2' "$O/uart.log"; then echo "ok   page 2 saved"; else echo "FAIL page 2 saved"; rc=1; fi
-if grep -qE 'Guru Meditation|panic|abort\(\)|assert failed|Backtrace|HardFault' "$O/uart.log"; then echo "FAIL fault lines"; rc=1; else echo "ok   no faults"; fi
+check "page 2 saved" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=2' '$O/x4/uart.log'"
+check "no faults" "! grep -qE 'Guru Meditation|panic|abort\(\)|assert failed|Backtrace|HardFault' '$O/x4/uart.log'"
+
 echo "X4 Pro (ESP32-S3)"
 for a in "Device: xteink_x4_pro" "SDMMC card mounted" "RTC clock read:" "FLG=13 -> UltraChip" "promoted SSD1677 -> UC8179" \
   "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do
-  if grep -qF "$a" "$O/pro-uart.log"; then echo "ok   $a"; else echo "FAIL $a"; rc=1; fi
+  check "$a" "has x4pro '$a'"
 done
-if grep -qF "CW2017 running, SOC" "$O/pro-sim.log"; then echo "ok   CW2017 gauge running"; else echo "FAIL CW2017 gauge running"; rc=1; fi
-if grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=1' "$O/pro-uart.log"; then echo "ok   page 1 saved after swipe"; else echo "FAIL page 1 saved after swipe"; rc=1; fi
-if grep -qE 'RTC not found|SD card initialization failed|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' "$O/pro-uart.log" ||
-  grep -q 'callbacks raised' "$O/pro-sim.log"; then echo "FAIL fault or init-failed lines"; rc=1; else echo "ok   no faults"; fi
+check "CW2017 gauge running" "grep -qF 'CW2017 running, SOC' '$O/x4pro/sim.log'"
+check "page 1 saved after swipe" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=1' '$O/x4pro/uart.log'"
+check "no fault or init-failed lines" "! grep -qE 'RTC not found|SD card initialization failed|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/x4pro/uart.log' &&
+  ! grep -q 'callbacks raised' '$O/x4pro/sim.log'"
+
+# Below: the board's own page key turns the page. Navigation is by buttons (X4 Classic, Waveshare) or touch taps
+# (Metalio, Paper Mono, Sticky). Paper Mono and Sticky need the touch INT/RST/power lines to reach scripted I2C
+# peers on the S3 (pyrite#7234, merged 2026-12-21); on sim 0.11.7 their taps are not seen and they stop at Home.
+echo "X4 Classic (ESP32-S3, buttons)"
+s3 x4c xteink_x4_classic "SDMMC card mounted"
+check "X4C: VER probe id=01 -> UC8179" "has x4c 'X4C: VER probe id=01 -> UC8179'"
+check "CW2017 gauge running" "grep -qF 'CW2017 running, SOC' '$O/x4c/sim.log'"
+
+echo "Waveshare ESP32-S3-ePaper-3.97 (buttons)"
+s3 ws397 ws397 "SDMMC card mounted"
+check "AXP2101 ALDO3 (panel rail) on" "grep -qF 'AXP2101: ALDO3 on' '$O/ws397/sim.log'"
+check "AXP2101 battery 72 % read" "battery ws397 '0x34 len=1 data=A4' '0x34 len=1 data=48'"
+
+echo "Metalio E-Ink 4 (CST816S taps, NEXT cover key)"
+s3 metalio_eink4 metalio_eink4 "SDMMC card mounted"
+check "BQ27220 battery 66 % read" "battery metalio_eink4 '0x55 len=1 data=2C' '0x55 len=2 data=42 00'"
+
+echo "M5Stack Paper Mono (FT6336U taps, DOWN key)"
+s3 papermono m5stack_paper_mono "SDMMC card mounted"
+check "M5PM1 battery 3950 mV read" "battery papermono '0x6E len=1 data=20' '0x6E len=8 data=E4 0C 6E 0F'"
+
+echo "Seeed Sticky (GT911 taps, DOWN key, SD on the panel's SPI bus)"
+s3 sticky sticky "SD card detected"
+check "CMD 0x70 probe picks SSD1677" "has sticky 'BUSY idle low: SSD1677'"
+check "BQ27220 battery 66 % read" "battery sticky '0x55 len=1 data=2C' '0x55 len=2 data=42 00'"
 exit $rc

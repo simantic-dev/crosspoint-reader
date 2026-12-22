@@ -1,0 +1,9 @@
+# M5Stack Paper Mono walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub ->
+# DOWN key to page 2 (scripted FT6336U touches and keys in sim/papermono.board). Needs $SD_IMAGE (sim/test.sh
+# makes it).
+machines:
+  papermono:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: papermono.factory.bin
+    overlay: papermono.board
+timeout: 26
