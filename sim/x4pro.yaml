@@ -1,0 +1,8 @@
+# Xteink X4 Pro walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub ->
+# swipe to page 2 (scripted GT911 touches in sim/x4pro.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  x4pro:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: x4pro.factory.bin
+    overlay: x4pro.board
+timeout: 11

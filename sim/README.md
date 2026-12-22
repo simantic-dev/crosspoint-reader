@@ -45,9 +45,32 @@ sim pages           # `sim run --scenario sim/pages.yaml`: opens demo.epub and t
 
 **Live reader** (`sim/live.sh`, `sim/reader.html`): the panel as shown and the front and power buttons, in the
 browser. Arrow keys turn pages, Enter is OK, Esc is Back. The page is the panel's BW plane at its last plain
-refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass, an anti-aliasing mask over the
-page, so it is not shown (grayscale is not modelled). `sim/pages.yaml` presses the same buttons as scripted ADC
+refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass; its grey levels are in the PGM
+frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
+
+**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is `pio run -e x4pro` at commit 1ecda606. `sim/x4pro.yaml`
+boots it on `sim/x4pro.board` (BoardConfig.h `XTEINK_X4_PRO`):
+- UC8179 panel on SPI2
+- microSD on SDMMC
+- GT911 touch at 0x5D
+- BM8563 RTC at 0x51
+- CW2017 gauge at 0x63
+
+Scripted GT911 touches tap Browse Files, tap demo.epub, then swipe to page 2. `sim/test.sh` runs it beside the X4
+check (about 11 s simulated). Panel frames are the 800x480 glass; rotate them 90 degrees clockwise to read the
+portrait page. Workarounds on current `sim`:
+- The card is a script (`sim/peers/sd_card.py`), because `SD.SDCard @ sdmmc` ignores `imageFile` on ESP32-S3
+  (simantic-dev/pyrite#7038).
+- The GT911 uses `"pins": false` (powered, out of reset, at 0x5D), because I2C peers get no pad arrows on the S3 yet
+  (simantic-dev/pyrite#7035). With that fix (draft pyrite#7234), drop `"pins": false` and the same walkthrough
+  passes on real RST/INT/power pins.
+- Grey levels: a refresh with register LUTs (CrossPoint's one-pass text anti-aliasing) runs the loaded waveform
+  per pixel ({NEW, OLD} bits, CDI DDX table) and dumps 8-bit levels. The ink response (18 frames for a full swing,
+  linear, clamped) is a modelled simplification, not measured on the glass.
+
+`sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
+the firmware sleeps as after a USB-power boot.
 
 Build note (2026-11-19): with a fresh `PLATFORMIO_CORE_DIR` the platform's penv pulls PlatformIO 6.2.0 and the
 SCons packages fight mid-build (`No module named 'SCons.Tool.FortranCommon'`, pioarduino/platform-espressif32#529).
@@ -60,7 +83,7 @@ Pin it as upstream CI does: `<core>/penv/bin/python -m pip install "pioarduino==
 | Firmware | `pio run -e default`, flash image `firmware.factory.bin`, booted through the built-in C3 mask ROM |
 | ESP32-C3 | released `sim ESP32-C3` model, board file `sim/x4.board` |
 | SD card | `sim/peers/sd_spi.py`, a Python SD card in SPI mode (CMD0, 8, 55/41, 58, 16, 17/18, 24/25, ...) over a FAT image built by `sim/run.sh` with `mformat`/`mcopy` (`demo.epub` from `sim/mkepub.py`, `notes.txt`) |
-| Panel | `sim/peers/ssd1677.py`, a vendored Python SSD1677 peer: BW and RED RAM, RAM window and counters, dumps a PBM on 0x20 when 0x22 bit 2 is set; BUSY 1.6 s (full refresh) / 150 ms |
+| Panel | `sim/peers/ssd1677.py`, a vendored Python SSD1677 peer: BW and RED RAM, RAM window and counters, dumps an 8-bit PGM of the glass on 0x20 when 0x22 bit 2 is set (grey levels from a 0x32 register waveform, see the peer header); BUSY 1.6 s (full refresh) / 150 ms |
 | SPI2 bus | `sim/peers/x4_spi.py`: one peer on `spi2` that sends each byte to the SD card or the panel by reading both chip-select pads (GPIO12, GPIO21). MODELED SIMPLIFICATION, see gap 1 |
 | Buttons | `sim/drive.py` sets the SAR ADC pad voltages through `--control-port` (`saradc` properties `ch1`, `ch2`); power button GPIO3 is a scripted GPIO peer. MODELED SIMPLIFICATION: the volts per button are the middle of the firmware's ADC bands, not a measured ladder |
 
@@ -111,16 +134,16 @@ flowchart LR
 5. **Presses are timed in wall-clock time** (`--real-time`), so the virtual time of each press moves between runs
    (EpubReader entered at 10.9 s in one run, 18.7 s in another). The results above are not bit-reproducible;
    `unverified` that a fixed virtual-time press schedule exists in the released sim.
-6. **Panel peer shows only the BW plane.** Some refreshes after a page turn (frames 6, 8, 10 in a run) dump an
-   inverted or ghosted image: the firmware's refresh sequence uses the RED plane and a custom LUT, which the peer does
-   not model. Those frames are not in the screenshots; `unverified` that this is the whole explanation.
+6. **Grey levels are a model.** The grayscale pass after a page turn (frames 6, 8, 10 in a run, 0x22 = 0xCC after a
+   0x32 waveform) runs the loaded LUTs per pixel (RED/BW bits pick LUT0-3), giving grey anti-aliased edges. The ink
+   response per frame (18 frames for a full swing) is assumed, not measured on the X4's glass.
 7. Pins: SCLK 8, MOSI 10, EPD CS 21, DC 4, RST 5, BUSY 6, SD MISO 7, SD CS 12, power GPIO3, buttons ADC GPIO1/GPIO2.
 
 Build notes: PlatformIO Core 6.1.18 is refused by the pioarduino platform; 6.2.0 fails with
 `No module named 'SCons.Tool.FortranCommon'`; with 6.1.19 the first full build failed with that message at the link
 step and the re-run succeeded (about 6 min, then 2 min). `freeink-sdk` is a submodule (`sim/build.sh`
 initialises it). Use a scratch `PLATFORMIO_CORE_DIR` (the toolchains are several GB). `sim/frame2png.py` and
-`sim/frames2gif.py` are stdlib converters for the PBM dumps; `sim/ctl.py` is a stdlib WebSocket client for the control
+`sim/frames2gif.py` are stdlib converters for the PGM dumps; `sim/ctl.py` is a stdlib WebSocket client for the control
 port.
 
 **Licence.** `LICENSE` is MIT ("covers original CrossPoint code, except where a file states other terms";
