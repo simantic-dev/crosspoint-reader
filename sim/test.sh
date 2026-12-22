@@ -6,7 +6,7 @@
 # one swipe to page 2 (sim/x4pro.yaml). Pass = the SDMMC card mounted, those activities, page 1 saved after
 # the swipe, the RTC read, the CW2017 gauge running, the UC8179 probe reading FLG 0x13 as on the real unit,
 # no fault or init-failed lines.
-# FRAMES=<dir> keeps the X4 Pro panel frames (PBM; sim/frame2png.py, rotate 90 deg clockwise to view).
+# FRAMES=<dir> keeps the X4 Pro panel frames (PGM; sim/frame2png.py, rotate 90 deg clockwise to view).
 cd "$(dirname "$0")/.." || exit 1
 SIM=${SIM:-sim}
 O=$(mktemp -d) || exit 1
@@ -21,7 +21,7 @@ cp "$SD_IMAGE" "$O/sd-pro.img"
 x4=$!
 EPD_DUMP="$O/pro/epd" SD_IMAGE="$O/sd-pro.img" "$SIM" run --scenario sim/x4pro.yaml --ascii > "$O/pro-uart.log" 2> "$O/pro-sim.log"
 wait $x4
-[ -n "$FRAMES" ] && mkdir -p "$FRAMES" && cp "$O"/pro/*.pbm "$FRAMES"/
+[ -n "$FRAMES" ] && mkdir -p "$FRAMES" && cp "$O"/pro/*.pgm "$FRAMES"/
 rc=0
 echo "X4 (ESP32-C3)"
 for a in "SD card detected" "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do

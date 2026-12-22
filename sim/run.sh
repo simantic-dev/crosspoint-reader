@@ -24,7 +24,7 @@ fi
 PID=$!
 python3 sim/drive.py 21777 wait:4,confirm:6,confirm:12,right:6,right:6,wait:2 > sim/out/drive.log
 wait $PID || true
-set -- sim/out/epd-*.pbm
+set -- sim/out/epd-*.pgm
 [ -f "$1" ] || { echo "FAIL   no frame captured"; exit 1; }
 for f in "$@"; do
   python3 sim/frame2png.py "$f" --transpose -d sim/out
