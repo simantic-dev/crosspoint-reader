@@ -16,8 +16,11 @@ gpio:
 saradc:
     fullScale: 3.3
 
+# Line 1 holds the USB-detect input GPIO20 low (no cable), so a cold boot counts as a power-button boot;
+# left undriven, sims after 0.11.7 read it high and the firmware sleeps as after USB power.
 btn: Scripted.ScriptedGpioPeer @ none
     file: "sim/peers/pin_script.py"
-    config: "{\"idle\": {\"0\": 1}, \"holds\": [{\"line\": 0, \"at_ms\": 1, \"for_ms\": 1500, \"level\": 0}]}"
-    numberOfGpios: 1
+    config: "{\"idle\": {\"0\": 1, \"1\": 0}, \"holds\": [{\"line\": 0, \"at_ms\": 1, \"for_ms\": 1500, \"level\": 0}]}"
+    numberOfGpios: 2
     0 -> gpio@3
+    1 -> gpio@20

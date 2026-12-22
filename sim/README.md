@@ -49,6 +49,28 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 page, so it is not shown (grayscale is not modelled). `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
+**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is `pio run -e x4pro` at commit 1ecda606. `sim/x4pro.yaml`
+boots it on `sim/x4pro.board` (BoardConfig.h `XTEINK_X4_PRO`):
+- UC8179 panel on SPI2
+- microSD on SDMMC
+- GT911 touch at 0x5D
+- BM8563 RTC at 0x51
+- CW2017 gauge at 0x63
+
+Scripted GT911 touches tap Browse Files, tap demo.epub, then swipe to page 2. `sim/test.sh` runs it beside the X4
+check (about 11 s simulated). Panel frames are the 800x480 glass; rotate them 90 degrees clockwise to read the
+portrait page. Workarounds on current `sim`:
+- The card is a script (`sim/peers/sd_card.py`), because `SD.SDCard @ sdmmc` ignores `imageFile` on ESP32-S3
+  (simantic-dev/pyrite#7038).
+- The GT911 uses `"pins": false` (powered, out of reset, at 0x5D), because I2C peers get no pad arrows on the S3 yet
+  (simantic-dev/pyrite#7035). With that fix (draft pyrite#7234), drop `"pins": false` and the same walkthrough
+  passes on real RST/INT/power pins.
+- The panel peer models no grey levels. CrossPoint's one-pass text anti-aliasing refresh (register LUTs, both
+  planes) shows as speckled glyphs, and the reader footer loses parts of its text.
+
+`sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
+the firmware sleeps as after a USB-power boot.
+
 Build note (2026-11-19): with a fresh `PLATFORMIO_CORE_DIR` the platform's penv pulls PlatformIO 6.2.0 and the
 SCons packages fight mid-build (`No module named 'SCons.Tool.FortranCommon'`, pioarduino/platform-espressif32#529).
 Pin it as upstream CI does: `<core>/penv/bin/python -m pip install "pioarduino==6.1.19"`, then build again.
