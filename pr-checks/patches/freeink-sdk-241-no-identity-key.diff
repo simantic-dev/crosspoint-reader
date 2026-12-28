@@ -1,0 +1,15 @@
+diff --git a/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp b/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
+index 89f42d93..8322c038 100644
+--- a/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
++++ b/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
+@@ -828,8 +828,8 @@ bool BleKeyboardHost::begin(const char* hostName) {
+   NimBLEDevice::setSecurityAuth(/*bonding=*/true, /*mitm=*/true, /*sc=*/true);
+   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+   NimBLEDevice::setSecurityPasskey(123456);
+-  NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
+-  NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
++  NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC);
++  NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC);
+ 
+   NimBLEScan* scan = NimBLEDevice::getScan();
+   // wantDuplicates = true: DON'T filter duplicates. A device's name/HID often

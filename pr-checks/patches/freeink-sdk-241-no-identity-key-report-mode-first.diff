@@ -1,0 +1,26 @@
+diff --git a/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp b/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
+index 89f42d93..d7453b82 100644
+--- a/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
++++ b/libs/network/BleKeyboardHost/src/BleKeyboardHost.cpp
+@@ -509,7 +509,9 @@ bool setupHid(NimBLEClient* client) {
+   // keypresses arrive in the guaranteed 8-byte boot format; keep Report Protocol for
+   // remotes without Boot Keyboard Input. Subscribe to Input 0x2A4D reports too as
+   // fallback in case a keyboard ignores Protocol Mode writes.
+-  const bool hasBootKbd = (boot != nullptr && boot->canNotify());
++  const bool reportModeWorks =
++      g_hasConsumerPage || g_kbdBitmap.bitmapBits > 0 || g_kbdArray.keysCount > 0 || g_bareKeys.len > 0;
++  const bool hasBootKbd = !reportModeWorks && boot != nullptr && boot->canNotify();
+   if (proto && (proto->canWrite() || proto->canWriteNoResponse())) {
+     uint8_t mode = hasBootKbd ? 0 : 1;  // 0 = Boot Protocol, 1 = Report Protocol
+     proto->writeValue(&mode, 1, false);
+@@ -828,8 +830,8 @@ bool BleKeyboardHost::begin(const char* hostName) {
+   NimBLEDevice::setSecurityAuth(/*bonding=*/true, /*mitm=*/true, /*sc=*/true);
+   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
+   NimBLEDevice::setSecurityPasskey(123456);
+-  NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
+-  NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID);
++  NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC);
++  NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC);
+ 
+   NimBLEScan* scan = NimBLEDevice::getScan();
+   // wantDuplicates = true: DON'T filter duplicates. A device's name/HID often
