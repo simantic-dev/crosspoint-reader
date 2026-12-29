@@ -49,6 +49,15 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
+**Xteink X3 (ESP32-C3)**: the same `default` image, on `sim/x3.board` (BoardConfig.h `XTEINK_X3`). `sim/x3.yaml`
+boots it, opens demo.epub and turns one page with a side button and one with a front button; `sim/test.sh` checks it.
+The firmware calls the board an X3 by itself, from the three I2C parts it finds (BQ27220 gauge, DS3231 clock, QMI8658
+motion sensor), and reads the panel ID (`sim/peers/uc8253.py`, 792x528; `sim/peers/x3_spi.py` is the shared SPI2 bus).
+Panel frames are dumped in the 792x528 glass orientation; rotate them 90 degrees clockwise to read the portrait page.
+- The panel's grey levels and refresh time are a model, as on the X4.
+- `"variant": "uc8279"` models the later units' controller. Its black-and-white pages show; its grey waveforms are
+  not modelled, so no text anti-aliasing.
+
 **X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is `pio run -e x4pro` at commit 1ecda606. `sim/x4pro.yaml`
 boots it on `sim/x4pro.board` (BoardConfig.h `XTEINK_X4_PRO`):
 - UC8179 panel on SPI2

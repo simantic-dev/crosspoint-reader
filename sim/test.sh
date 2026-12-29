@@ -2,6 +2,9 @@
 # Runs the committed CrossPoint images on the simulator, unpaced, two sims at a time:
 # - X4 (ESP32-C3): boot -> Home -> FileBrowser -> demo.epub -> two page turns (scripted ADC buttons, sim/pages.yaml).
 #   Pass = those activities were entered, the reader saved page 2, and no fault lines.
+# - X3 (ESP32-C3, the X4's image): the firmware finds the three I2C parts and calls the board an X3, then the X4
+#   walk on the 792x528 panel, one page by a side button and one by a front button. Pass = X3, UC8253, SD, RTC, IMU,
+#   gauge, those activities, page 2 saved, no panel peer warnings.
 # - X4 Pro (ESP32-S3): boot -> Home -> FileBrowser -> demo.epub by scripted GT911 taps, one swipe to page 2
 #   (sim/x4pro.yaml). Pass = the SDMMC card mounted, those activities, page 1 saved after the swipe, the RTC read,
 #   the CW2017 gauge running, the UC8179 probe reading FLG 0x13 as on the real unit, no fault or init-failed lines.
@@ -28,7 +31,7 @@ run() { # <scenario> <board>: one run, with its own copy of the card, logs and f
     --frames "$O/$2/i2c.frames" --frames-only i2c > "$O/$2/uart.log" 2> "$O/$2/sim.log"
 }
 # Two workers: at most two sims at once.
-(run pages x4; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
+(run pages x4; run x3 x3; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
 w=$!
 run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky
 wait $w
@@ -63,6 +66,16 @@ for a in "SD card detected" "Entering activity: Home" "Entering activity: FileBr
 done
 check "page 2 saved" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=2' '$O/x4/uart.log'"
 check "no faults" "! grep -qE 'Guru Meditation|panic|abort\(\)|assert failed|Backtrace|HardFault' '$O/x4/uart.log'"
+
+echo "X3 (ESP32-C3, same image as the X4)"
+for a in "Hardware detect: X3" "VER=FF 09 FF" "SD card detected" "SDK RTC found" "RTC clock read:" "SDK IMU initialized" \
+  "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do
+  check "$a" "has x3 '$a'"
+done
+check "page 2 saved" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=2' '$O/x3/uart.log'"
+check "BQ27220 charge level read (78%)" "battery x3 '0x55 len=1 data=2C' '0x55 len=2 data=4E 00'"
+check "no fault, not-found or panel peer lines" "! grep -qE 'RTC not found|IMU not found|SD card (not detected|initialization failed)|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/x3/uart.log' &&
+  ! grep -qE 'uc8253:|callbacks raised' '$O/x3/sim.log'"
 
 echo "X4 Pro (ESP32-S3)"
 for a in "Device: xteink_x4_pro" "SDMMC card mounted" "RTC clock read:" "FLG=13 -> UltraChip" "promoted SSD1677 -> UC8179" \

@@ -1,0 +1,11 @@
+# The X3 walkthrough on the X4's image and the X3 board file: OK at 4 s and 7 s opens demo.epub, then the side
+# Down button (ADC ch2) at 22 s and the front Right button (ADC ch1) at 30 s each turn a page. Virtual time.
+machines:
+  x3:
+    mcu: ESP32-C3
+    elf: firmware.factory.bin
+    overlay: x3.board
+    analog:
+      - {adc: saradc, channel: 1, points: [[0, 3.3], [4.0, 3.3], [4.001, 2.17], [4.4, 2.17], [4.401, 3.3], [7.0, 3.3], [7.001, 2.17], [7.4, 2.17], [7.401, 3.3], [30.0, 3.3], [30.001, 0], [30.4, 0], [30.401, 3.3]]}
+      - {adc: saradc, channel: 2, points: [[0, 3.3], [22.0, 3.3], [22.001, 0], [22.4, 0], [22.401, 3.3]]}
+timeout: 40
