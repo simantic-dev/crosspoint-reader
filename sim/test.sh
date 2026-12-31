@@ -21,6 +21,7 @@
 #   not found" is expected), the frontlight and the CW2015 gauge found.
 # - Features (sim/checks/): deep sleep and wake back into the same page on the X4 and X4 Pro, page turns by a paired
 #   Bluetooth keyboard, and a book uploaded over Wi-Fi through the reader's own web server, then opened.
+# - Screens (sim/checks/screens.py): a scripted user opens every screen the firmware has, on the X4 Classic and X4 Pro.
 # SD images are built from sim/mkepub.py with mtools. FRAMES=<dir> keeps the S3 boards' panel frames in
 # <dir>/<board>/ (PGM; sim/frame2png.py: --transpose for the SSD1677 boards, rotate 90 deg clockwise for the
 # UC8179 ones, x4pro and x4c, and the UC8279C one, eego_a4).
@@ -48,8 +49,11 @@ a=$!
 b=$!
 feature wifi; feature bluetooth; feature wake-x4pro
 wait $a $b
+JOBS=3 SIM="$SIM" python3 sim/checks/screens.py -o "$O/screens" > "$O/screens.out" 2>&1
+screens=$?
 if [ -n "$FRAMES" ]; then
   for b in x4pro x4c ws397 metalio_eink4 papermono sticky picco eego_a4; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
+  cp -r "$O/screens" "$FRAMES/"
 fi
 
 rc=0
@@ -161,4 +165,8 @@ check "book list and reader opened after the transfer" "sed -n '/Web server star
 
 echo "All feature runs"
 check "no faults" "! grep -lE 'Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/wake-x4/uart.log' '$O/wake-x4pro/uart.log' '$O/bluetooth/uart.log' '$O/wifi/uart.log'"
+
+echo "Every screen (X4 Classic, X4 Pro)"
+cat "$O/screens.out"
+check "every walk finished and every screen opened" "[ $screens -eq 0 ]"
 exit $rc

@@ -52,7 +52,12 @@ voltages in virtual time, so it does not depend on host load the way `run.sh`'s 
 **`sim/test.sh`** is the nightly check: ten boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
 Paper Mono, Sticky, Picco, EEGO A4) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
 them, turns pages from a Bluetooth keyboard, and sends a book over Wi-Fi. It needs `sim` 0.12.1 or later, python3, curl
-and mtools, and takes about 2 minutes. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
+and mtools. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
+
+**`python3 sim/checks/screens.py -o out`** (part of `sim/test.sh`) opens every screen the firmware has. A scripted user
+(`sim/peers/robot.py`) presses keys, waits for the firmware's own `Entering activity:` log line and keeps a picture of each
+screen; the walks are in `sim/checks/screen_routes.py`. It fails when a walk stops, the firmware crashes, a screen of the
+list was not opened, or a new screen is not in the list. One walk: `python3 sim/checks/screens.py reader -o out`.
 
 **`sim/latest.sh`** replaces the committed images with CrossPoint's newest `develop` CI build, or with any CI run, e.g. a
 pull request's: `sim/latest.sh RUN_ID && sim/test.sh`. `sim/firmware.version` names the build committed here.

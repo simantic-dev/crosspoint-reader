@@ -102,8 +102,11 @@ def main(argv):
         if "DONE" not in robot or "FAIL" in robot or bad: rc = 1
         print("%-5s %-12s %4.0f s %s" % ("FAIL" if bad or "DONE" not in robot else "ok", n, t, "; ".join(bad)))
     print("screens opened: %d of %d" % (len(seen & set(SCREENS)), len(SCREENS)))
-    if set(names) == set(SESSIONS): print("not opened:", ", ".join(s for s in SCREENS if s not in seen) or "none")
-    if seen - set(SCREENS): print("new screens, not in SCREENS:", ", ".join(sorted(seen - set(SCREENS))))
+    missing = [s for s in SCREENS if s not in seen]
+    if set(names) == set(SESSIONS):
+        print("not opened:", ", ".join(missing) or "none")
+        if missing: rc = 1
+    if seen - set(SCREENS): print("new screens, not in SCREENS:", ", ".join(sorted(seen - set(SCREENS)))); rc = 1
     return rc
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
