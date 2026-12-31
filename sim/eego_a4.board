@@ -1,0 +1,51 @@
+# EEGO Reader A4 (ESP32-S3 N16R8), pins and addresses from CrossPoint's freeink-sdk (4aee76c9) BoardConfig.h EEGO_A4.
+# The SDK itself says none of them is hardware-confirmed (docs/eego-a4-support.md).
+
+# microSD in SPI mode on its own bus, SPI3 (SCLK 39, MOSI 38, MISO 40, CS 47), power enable GPIO6 (not modelled).
+sd: SPI.ScriptedSpiSlave @ spi3
+    file: "sim/peers/sd_spi.py"
+
+# UC8279C panel on SPI2 (SCLK 42, MOSI 45, CS 21, DC 14, RST 13, BUSY 41).
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/uc8279c.py"
+    numberOfGpios: 7
+    2 -> gpio@41
+
+# Shared I2C bus SDA 2 / SCL 1: GSLX680 touch 0x40 (RST 3), LM3630A frontlight 0x36, PCF8563 RTC 0x51, CW2015 0x62.
+# Touches are raw digitizer values. A tap near pixel (px, py) of the 552x768 portrait page is about
+# x = 920 - (py + 12) * 920 / 767, y = px * 680 / 551 (gslCalibrate and the profile range in freeink-sdk):
+# tap Browse Files (py 345) at 5 s, tap demo.epub (py 137) at 7 s.
+touch: I2C.ScriptedI2cSlave @ i2c0 0x40
+    file: "sim/peers/gslx680.py"
+    numberOfGpios: 1
+    config: "{\"touches\": [{\"at_ms\": 5000, \"x\": 492, \"y\": 340}, {\"at_ms\": 7000, \"x\": 741, \"y\": 340}]}"
+
+# LM3630A: the firmware only writes and reads back its registers, so a plain register file.
+light: I2C.ScriptedI2cSlave @ i2c0 0x36
+    file: "sim/peers/regfile.py"
+
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x51
+    file: "sim/peers/pcf8563.py"
+    config: "{\"start\": \"2026-12-20T09:30:00\"}"
+
+# CW2015 as a register file with fixed readings (BatteryMonitor.cpp): VCELL 0x02-03 = 0x31F3 x 305 uV = 3.9 V,
+# SOC 0x04 = 64 %, MODE 0x0A = 0xC0 (asleep until the firmware wakes it); it uploads its profile to 0x10-0x4F.
+gauge: I2C.ScriptedI2cSlave @ i2c0 0x62
+    file: "sim/peers/regfile.py"
+    config: "{\"regs\": {\"0x02\": 49, \"0x03\": 243, \"0x04\": 64, \"0x0a\": 192}}"
+
+# Keys: UP 5 and DOWN 7 active low, POWER 8 active high. DOWN at 11 s turns the page.
+btn: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 1, \"1\": 0}, \"holds\": [{\"line\": 0, \"at_ms\": 11000, \"for_ms\": 150, \"level\": 0}]}"
+    numberOfGpios: 2
+    0 -> gpio@7
+    1 -> gpio@8
+
+gpio:
+    21 -> epd@0
+    14 -> epd@1
+    42 -> epd@3
+    45 -> epd@4
+    13 -> epd@6
+    3 -> touch@0

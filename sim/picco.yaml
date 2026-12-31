@@ -1,0 +1,8 @@
+# Onyx Picco walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub -> DOWN key
+# to page 2 (scripted TMA525C touches and keys in sim/picco.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  picco:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: picco.factory.bin
+    overlay: picco.board
+timeout: 17

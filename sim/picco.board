@@ -1,0 +1,69 @@
+# Onyx Picco / BOOX Tiles (ESP32-S3), pins and addresses from CrossPoint's freeink-sdk BoardConfig.h PICCO
+# (recovered there from the retail firmware). Peers in sim/peers other than tma525c.py and picco_epd_id.py are
+# copies of simantic-dev/sim-fixtures ones.
+
+# microSD on the SDMMC host, 4-bit (CLK 41, CMD 42, D0-D3 40/39/44/43), the scripted card as on the X4 Pro.
+card: SD.ScriptedSdCard @ sdmmc
+    file: "sim/peers/sd_card.py"
+
+# SSD1677-class 800x480 panel on GP-SPI2 (SCLK 48, MOSI 47, CS 18, DC 17, RST 16, BUSY 15).
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/ssd1677.py"
+    numberOfGpios: 3
+    2 -> gpio@15
+
+# GUESS: what a real unit answers to the driver's panel-ID read (0x2E) is not documented. This is an ID the
+# driver classifies as DEPG0397 (the 3.97" one): CA FE 00 16 77, the rest zero. It picks the waveforms.
+panelid: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/picco_epd_id.py"
+    config: "{\"id\": \"CAFE0016770000000000\"}"
+    numberOfGpios: 5
+    0 -> gpio@47
+
+# One shared I2C bus SDA 7 / SCL 8: TMA525C touch 0x24 (INT GPIO11, RST GPIO10), PCF8563-class RTC 0x51,
+# QMI8658 IMU 0x6A, SGM41562 charger 0x03, warm/cool frontlight driver 0x38. No fuel gauge.
+# Touches in the digitizer's own portrait frame (0..479 x 0..799): tap Browse Files at 4.7 s, demo.epub at 6.5 s.
+touch: I2C.ScriptedI2cSlave @ i2c0 0x24
+    file: "sim/peers/tma525c.py"
+    numberOfGpios: 2
+    config: "{\"touches\": [{\"at_ms\": 4700, \"x\": 240, \"y\": 454, \"for_ms\": 100}, {\"at_ms\": 6500, \"x\": 229, \"y\": 659, \"for_ms\": 100}]}"
+    0 -> gpio@11
+
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x51
+    file: "sim/peers/pcf8563.py"
+    config: "{\"start\": \"2026-12-20T09:30:00\"}"
+
+imu: I2C.ScriptedI2cSlave @ i2c0 0x6A
+    file: "sim/peers/qmi8658.py"
+
+# Registers only: REG08 = 0 is "not charging, no USB"; the LED driver stores what is written.
+charger: I2C.ScriptedI2cSlave @ i2c0 0x03
+    file: "sim/peers/regfile.py"
+    config: "{\"regs\": {\"0x08\": 0}}"
+
+light: I2C.ScriptedI2cSlave @ i2c0 0x38
+    file: "sim/peers/regfile.py"
+
+# Battery on GPIO1 (ADC1_CH0) behind a 2:1 divider: a 3.90 V cell.
+battery: Analog.ADCChannelSource @ sens 0
+    defaultValueMicroVolts: 1950000
+
+# Keys, active low: power GPIO2 held from reset through the wake check, DOWN GPIO9 at 14 s turns the page
+# (confirm 5, up 21). The slide switch GPIO6 stays off (high).
+btn: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 1, \"1\": 1, \"2\": 1, \"3\": 1, \"4\": 1}, \"holds\": [{\"line\": 1, \"at_ms\": 1, \"for_ms\": 2400, \"level\": 0}, {\"line\": 0, \"at_ms\": 14000, \"for_ms\": 150, \"level\": 0}]}"
+    numberOfGpios: 5
+    0 -> gpio@9
+    1 -> gpio@2
+    2 -> gpio@5
+    3 -> gpio@21
+    4 -> gpio@6
+
+gpio:
+    17 -> epd@1
+    17 -> panelid@3
+    18 -> panelid@1
+    48 -> panelid@2
+    47 -> panelid@4
+    10 -> touch@1
