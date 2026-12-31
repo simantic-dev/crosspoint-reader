@@ -16,11 +16,14 @@
 # - Onyx Picco (ESP32-S3): boot -> Home -> tap Browse Files -> tap demo.epub -> DOWN key to page 2 (sim/picco.yaml).
 #   Pass = as above, plus the panel ID read, the TMA525C's capability query, the frontlight driver set up and the
 #   charger status read. The battery is an ADC pin, not a gauge: its percentage shows only in the frames.
+# - EEGO Reader A4 (ESP32-S3): boot -> Home -> FileBrowser -> demo.epub by scripted GSLX680 taps, DOWN key to
+#   page 2 (sim/eego_a4.yaml). Pass = as the boards above, without an IMU (it has none: the firmware's own "SDK IMU
+#   not found" is expected), the frontlight and the CW2015 gauge found.
 # - Features (sim/checks/): deep sleep and wake back into the same page on the X4 and X4 Pro, page turns by a paired
 #   Bluetooth keyboard, and a book uploaded over Wi-Fi through the reader's own web server, then opened.
 # SD images are built from sim/mkepub.py with mtools. FRAMES=<dir> keeps the S3 boards' panel frames in
 # <dir>/<board>/ (PGM; sim/frame2png.py: --transpose for the SSD1677 boards, rotate 90 deg clockwise for the
-# UC8179 ones, x4pro and x4c; --transpose for picco too).
+# UC8179 ones, x4pro and x4c, and the UC8279C one, eego_a4).
 cd "$(dirname "$0")/.." || exit 1
 SIM=${SIM:-sim}
 O=$(mktemp -d) || exit 1
@@ -39,14 +42,14 @@ feature() { # <case in sim/checks/cases.py>
   SIM="$SIM" python3 sim/checks/run.py "$1" "$O/$1" > "$O/$1.out" 2>&1 || cat "$O/$1.out"
 }
 # Three workers: at most three sims at once.
-(run pages x4; run x3 x3; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
+(run pages x4; run x3 x3; run x4pro x4pro; run ws397 ws397; run x4c x4c; run eego_a4 eego_a4) &
 a=$!
 (run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky; run picco picco; feature wake-x4) &
 b=$!
 feature wifi; feature bluetooth; feature wake-x4pro
 wait $a $b
 if [ -n "$FRAMES" ]; then
-  for b in x4pro x4c ws397 metalio_eink4 papermono sticky picco; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
+  for b in x4pro x4c ws397 metalio_eink4 papermono sticky picco eego_a4; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
 fi
 
 rc=0
@@ -59,14 +62,17 @@ has() { # <board> <fixed string in its UART log>
 battery() { # <board> <register write> <read reply>: the firmware read the gauge/PMIC and got the scripted level
   grep -A1 "Wr addr=$2\$" "$O/$1/i2c.frames" | grep -qF "Rd addr=$3"
 }
-s3() { # <board> <Device name> <SD line>: what every S3 board walkthrough shows
+s3() { # <board> <Device name> <SD line> [no-imu]: what every S3 board walkthrough shows
   for a in "Device: $2" "$3" "SDK RTC found" "RTC clock read:" \
     "Entering activity: Home" "Entering activity: FileBrowser" "Entering activity: EpubReader"; do
     check "$a" "has $1 '$a'"
   done
-  check "IMU initialized" "has $1 'SDK IMU initialized' || has $1 'IMU has no gyroscope'"
+  imu='|IMU not found'
+  if [ "$4" = no-imu ]; then imu=; else
+    check "IMU initialized" "has $1 'SDK IMU initialized' || has $1 'IMU has no gyroscope'"
+  fi
   check "page 1 saved after the page key" "grep -qE 'Progress saved: spine=[0-9]+ offset=[0-9]+ page=1' '$O/$1/uart.log'"
-  check "no fault or not-found lines" "! grep -qE 'RTC not found|IMU not found|SD card initialization failed|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/$1/uart.log' &&
+  check "no fault or not-found lines" "! grep -qE 'RTC not found$imu|SD card initialization failed|Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/$1/uart.log' &&
     ! grep -q 'callbacks raised' '$O/$1/sim.log'"
 }
 
@@ -129,6 +135,13 @@ check "panel ID read" "has picco 'Picco panel DEPG0397'"
 check "TMA525C touch found" "has picco 'Picco touch reports up to 2 contacts'"
 check "frontlight driver found" "has picco 'Frontlight up:' && ! has picco 'Picco frontlight'"
 check "SGM41562 charger status read" "battery picco '0x03 len=1 data=08' '0x03 len=1 data=00'"
+
+echo "EEGO Reader A4 (GSLX680 taps, DOWN key, SD on its own SPI bus)"
+s3 eego_a4 eego_a4 "SD card detected" no-imu
+check "UC8279C panel refreshed" "has eego_a4 'A4 refresh'"
+check "GSLX680 firmware running" "grep -qF 'GSLX680 firmware running' '$O/eego_a4/sim.log'"
+check "frontlight found" "has eego_a4 'Frontlight up'"
+check "CW2015 battery 3.9 V, 64 % read" "battery eego_a4 '0x62 len=1 data=02' '0x62 len=7 data=31 F3 40 00'"
 
 for b in wake-x4 wake-x4pro; do
   echo "Sleep and wake ($b)"

@@ -9,14 +9,15 @@ run=${1:-$(gh run list -R $R --workflow ci.yml --branch develop --event push --s
 [ -n "$run" ] || { echo "no successful develop build found" >&2; exit 1; }
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 for p in firmware:firmware x4pro:firmware-x4pro x4c:firmware-x4c ws397:firmware-ws397 \
-  metalio_eink4:firmware-metalio_eink4 papermono:firmware-papermono sticky:firmware-sticky picco:firmware-picco; do
+  metalio_eink4:firmware-metalio_eink4 papermono:firmware-papermono sticky:firmware-sticky picco:firmware-picco \
+  eego_a4:firmware-eego_a4; do
   gh run download "$run" -R $R -n "${p#*:}.bin" -D "$T/${p%%:*}" &
 done
 wait
-for d in firmware x4pro x4c ws397 metalio_eink4 papermono sticky picco; do
+for d in firmware x4pro x4c ws397 metalio_eink4 papermono sticky picco eego_a4; do
   app=$(find "$T/$d" -name '*.bin' 2>/dev/null | head -1)
   [ -n "$app" ] && [ "$(head -c 1 "$app" | od -An -tx1 | tr -d ' ')" = e9 ] || { echo "$d: no app image in run $run" >&2; exit 1; }
   { head -c 65536 "$d.factory.bin"; cat "$app"; } > "$T/$d.new"
 done
-for d in firmware x4pro x4c ws397 metalio_eink4 papermono sticky picco; do cat "$T/$d.new" > "$d.factory.bin"; done
+for d in firmware x4pro x4c ws397 metalio_eink4 papermono sticky picco eego_a4; do cat "$T/$d.new" > "$d.factory.bin"; done
 gh run view "$run" -R $R --json headSha,headBranch,url --jq '"CrossPoint \(.headBranch) \(.headSha[0:8]) \(.url)"' | tee firmware.version
