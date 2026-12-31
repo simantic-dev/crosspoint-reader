@@ -1,0 +1,8 @@
+# EEGO Reader A4 walkthrough, deterministic, unpaced: boot -> Home -> tap Browse Files -> tap demo.epub -> DOWN key
+# to page 2 (scripted GSLX680 touches and keys in sim/eego_a4.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  eego_a4:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: eego_a4.factory.bin
+    overlay: eego_a4.board
+timeout: 14

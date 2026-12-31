@@ -49,8 +49,8 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
-**`sim/test.sh`** is the nightly check: eight boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
-Paper Mono, Sticky) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
+**`sim/test.sh`** is the nightly check: nine boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
+Paper Mono, Sticky, EEGO A4) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
 them, turns pages from a Bluetooth keyboard, and sends a book over Wi-Fi. It needs `sim` 0.12.1 or later, python3, curl
 and mtools, and takes about 2 minutes. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
 
@@ -105,6 +105,14 @@ Each one boots, opens demo.epub and turns to page 2 with the board's own page ke
   tells SSD1677 from SSD2677 by BUSY's idle level).
 - Paper Mono and Sticky taps need pyrite#7234 (touch INT/RST/power lines on the S3).
 - SSD1677 frames read as held with `sim/frame2png.py --transpose`.
+
+**EEGO Reader A4 (ESP32-S3)**: `sim/eego_a4.factory.bin` is the `eego_a4` build named in `sim/firmware.version`,
+booted by `sim/eego_a4.yaml` on `sim/eego_a4.board` (BoardConfig.h `EEGO_A4`, whose pins the SDK says are not
+hardware-confirmed). Simplified: the UC8279C peer's LUT group layout, frame time and ink response are read off the
+driver's tables and comments, not a datasheet; the GSLX680 peer takes the firmware upload without running it, and
+is driven with raw digitizer values; the CW2015 (fixed 3.9 V, 64 %) and the LM3630A are plain register files; the
+SD power switch and the charger status pin are not modelled. The board has no IMU, so the firmware logs
+`SDK IMU not found`. Rotate its 768x552 frames 90 degrees clockwise to read the page.
 
 `sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
 the firmware sleeps as after a USB-power boot.
