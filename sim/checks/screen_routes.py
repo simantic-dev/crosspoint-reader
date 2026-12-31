@@ -24,18 +24,20 @@ SESSIONS = {
         down confirm >BleSettings back <BleSettings down confirm >KOReaderSettings confirm >KeyboardEntry back <KeyboardEntry
         back <KOReaderSettings down confirm >OpdsServerList confirm >OpdsSettings back <OpdsSettings back <OpdsServerList
         up*3 confirm >WifiSelection"""),
-    "reader": dict(card=cards.reader, settings={"dictionaryName": "test"}, steps=""">Home confirm >FileBrowser confirm >EpubReader pause:6
+    # Back from the chapter list reopens the menu with no chapter loaded, and Links and Footnotes then does nothing
+    # (openFootnoteSelect returns on !section), so this walk closes the menu once before it goes there.
+    "reader": dict(card=cards.reader, settings={"dictionaryName": "test"}, steps=""">Home confirm >FileBrowser down confirm >EpubReader pause:6
         confirm >EpubReaderMenu confirm >EpubReaderChapterSelection back >EpubReaderMenu
-        down confirm >EpubReaderFootnoteSelect back >EpubReaderMenu down confirm <EpubReaderMenu pause:4
+        back <EpubReaderMenu pause:4 confirm >EpubReaderMenu down confirm >EpubReaderFootnoteSelect back >EpubReaderMenu down confirm <EpubReaderMenu pause:4
         confirm >EpubReaderMenu up confirm >EpubReaderBookmarks back >EpubReaderMenu
         down*7 confirm >EpubReaderPercentSelection back >EpubReaderMenu down*2 confirm >QrDisplay back >EpubReaderMenu
-        up*5 confirm >DictionaryWordSelect confirm pause:1 confirm >DictionaryDefinition"""),
-    "clippings": dict(card=cards.reader, steps=""">Home confirm >FileBrowser confirm >EpubReader pause:6
+        up*5 confirm >ClipSelection confirm pause:1 confirm >DictionaryWordSelect >DictionaryDefinition"""),
+    "clippings": dict(card=cards.reader, steps=""">Home confirm >FileBrowser down confirm >EpubReader pause:6
         confirm >EpubReaderMenu down*3 confirm >ClipSelection confirm right*3 confirm pause:4 confirm >EpubReaderMenu down
         confirm >EpubReaderClippings"""),
-    "files": dict(card=cards.files, steps=""">Home down confirm >Library back >Home confirm >FileBrowser
+    "files": dict(card=cards.files, steps=""">Home down confirm >Library back >Home up confirm >FileBrowser
         confirm >XtcReader confirm >XtcReaderChapterSelection back <XtcReaderChapterSelection hold:back >FileBrowser
-        down confirm >BmpViewer confirm >Confirmation"""),
+        down confirm >BmpViewer pause:3 confirm >Confirmation"""),
     "plugins": dict(card=cards.plugins, settings={"pluginsEnabled": 1}, steps=""">Home down*2 confirm >PluginCatalog
         down confirm >DessenApp back <DessenApp up confirm confirm >PluginHubInstall"""),
     "usb": dict(steps=""">Home up*2 confirm >CrossPointWebServer >NetworkModeSelection up confirm >UsbDrive"""),
@@ -51,5 +53,7 @@ SESSIONS = {
     "sleep": dict(steps=">Home hold:power >Sleep"),
     "no-card": dict(no_card=True, steps=">FullScreenMessage"),
     "crash": dict(crash=True, steps=">Home >Crash"),
-    "touch": dict(board="x4pro", steps=""">Home tap:240,15 >FrontlightPanel"""),
+    "touch": dict(board="x4pro", steps=""">Home tap:240,15 >FrontlightPanel tap:240,700 <FrontlightPanel
+        tap:240,565 >SettingsList tap:240,380 >Settings tap:240,138 >HomeButtonSettings tap:34,62 <HomeButtonSettings
+        tap:240,324 >Settings tap:240,138 >TapZonesSettings"""),
 }

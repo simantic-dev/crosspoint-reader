@@ -17,7 +17,7 @@ class Slave:
         for s in c["steps"]:
             k, _, n = s.partition("*")
             self.steps += [k] * int(n) if n.isdigit() else [s]
-        self.seen, self.down, self.since = "", None, 0
+        self.seen, self.down, self.since, self.ended = "", None, 0, False
         for line in self.keys.values():
             ctx.gpio(line).set(True)
         ctx.schedule_oneshot(POLL)
@@ -35,6 +35,9 @@ class Slave:
             self.down = None
             return GAP
         if not self.steps:
+            if not self.ended:  # after the last step's settle time, so its screen has been drawn
+                self.note("DONE")
+                self.ended = True
             return 1_000_000
         s, now = self.steps[0], self.ctx.now_us
         self.since = self.since or now
@@ -43,7 +46,7 @@ class Slave:
             if want not in self.seen.replace("\r", ""):
                 if now - self.since > LIMIT:
                     self.note("FAIL " + s)
-                    self.steps = []
+                    self.steps, self.ended = [], True
                 return POLL
             wait = SETTLE
         elif s.startswith("pause:"):
@@ -56,6 +59,4 @@ class Slave:
         self.note(s)
         self.steps.pop(0)
         self.since = 0
-        if not self.steps:
-            self.note("DONE")
         return wait

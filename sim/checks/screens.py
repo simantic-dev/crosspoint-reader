@@ -81,7 +81,7 @@ def pictures(out):
     frames = [(float(t), int(n)) for n, t in re.findall(r"EPD frame (\d+) at ([\d.]+) s", open(out + "/sim.log").read())]
     for i, (t, what) in enumerate(events):
         if what[0] != ">": continue
-        end = next((t2 for t2, w in events[i + 1:] if w[0] not in "><~"), 1e9)
+        end = next((t2 for t2, w in events[i + 1:] if w[0] not in "><~" and w[:6] != "pause:"), 1e9)
         done = [n for ts, n in frames if ts <= end]
         if done:
             w, h, d = frame2png.transpose(*frame2png.read_pgm(open(f"{out}/epd-{done[-1]:03d}.pgm", "rb").read()))
