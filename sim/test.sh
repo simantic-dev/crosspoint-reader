@@ -13,6 +13,8 @@
 #   (sim/<board>.yaml, sim/<board>.board). Pass = the board name, SD mounted, those activities, page 1 saved after
 #   the key, the RTC found and read, the IMU initialized, the gauge/PMIC read by the firmware (its battery level
 #   on the I2C trace), no fault or not-found lines.
+# - Features (sim/checks/): deep sleep and wake back into the same page on the X4 and X4 Pro, page turns by a paired
+#   Bluetooth keyboard, and a book uploaded over Wi-Fi through the reader's own web server, then opened.
 # SD images are built from sim/mkepub.py with mtools. FRAMES=<dir> keeps the S3 boards' panel frames in
 # <dir>/<board>/ (PGM; sim/frame2png.py: --transpose for the SSD1677 boards, rotate 90 deg clockwise for the
 # UC8179 ones, x4pro and x4c).
@@ -30,11 +32,16 @@ run() { # <scenario> <board>: one run, with its own copy of the card, logs and f
   EPD_DUMP="$O/$2/epd" SD_IMAGE="$O/$2/sd.img" "$SIM" run --scenario "sim/$1.yaml" --ascii \
     --frames "$O/$2/i2c.frames" --frames-only i2c > "$O/$2/uart.log" 2> "$O/$2/sim.log"
 }
-# Two workers: at most two sims at once.
+feature() { # <case in sim/checks/cases.py>
+  SIM="$SIM" python3 sim/checks/run.py "$1" "$O/$1" > "$O/$1.out" 2>&1 || cat "$O/$1.out"
+}
+# Three workers: at most three sims at once.
 (run pages x4; run x3 x3; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
-w=$!
-run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky
-wait $w
+a=$!
+(run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky; feature wake-x4) &
+b=$!
+feature wifi; feature bluetooth; feature wake-x4pro
+wait $a $b
 if [ -n "$FRAMES" ]; then
   for b in x4pro x4c ws397 metalio_eink4 papermono sticky; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
 fi
@@ -112,4 +119,23 @@ echo "Seeed Sticky (GT911 taps, DOWN key, SD on the panel's SPI bus)"
 s3 sticky sticky "SD card detected"
 check "CMD 0x70 probe picks SSD1677" "has sticky 'BUSY idle low: SSD1677'"
 check "BQ27220 battery 66 % read" "battery sticky '0x55 len=1 data=2C' '0x55 len=2 data=42 00'"
+
+for b in wake-x4 wake-x4pro; do
+  echo "Sleep and wake ($b)"
+  check "power button enters deep sleep" "has $b 'Entering deep sleep'"
+  check "wakes from deep sleep into the reader" "sed -n '/rst:0x5 (DSLEEP)/,\$p' '$O/$b/uart.log' | grep -qF 'Entering activity: EpubReader'"
+  check "still on page 2 after the wake" "sed -n '/rst:0x5 (DSLEEP)/,\$p' '$O/$b/uart.log' | grep -qE 'Progress saved: spine=0 offset=[0-9]+ page=2'"
+done
+
+echo "Bluetooth keyboard (X4)"
+check "paired, link encrypted" "grep -qF 'link encrypted' '$O/bluetooth/sim.log'"
+check "every key press after the reader reconnects turns a page" "presses=\$(awk '/report notifications on/ {n=0} /PRESS/ {n++} END {print n}' '$O/bluetooth/sim.log'); [ \$presses -ge 10 ] && [ \$(grep -c 'key 0x4F .* -> next' '$O/bluetooth/uart.log') -eq \$presses ]"
+check "the keyboard turned to page 4" "grep -qE 'Progress saved: spine=0 offset=[0-9]+ page=4' '$O/bluetooth/uart.log'"
+
+echo "Wi-Fi book transfer (X4)"
+check "book uploaded, on the card and downloaded again, three equal hashes" "[ \$(grep -cE '^[0-9a-f]{64} ' '$O/wifi/transfer.log') -eq 3 ] && [ \$(grep -oE '^[0-9a-f]{64}' '$O/wifi/transfer.log' | sort -u | wc -l) -eq 1 ]"
+check "book list and reader opened after the transfer" "sed -n '/Web server started/,\$p' '$O/wifi/uart.log' | grep -qF 'Entering activity: EpubReader'"
+
+echo "All feature runs"
+check "no faults" "! grep -lE 'Guru Meditation|panic|abort\(\)|assert failed|Backtrace' '$O/wake-x4/uart.log' '$O/wake-x4pro/uart.log' '$O/bluetooth/uart.log' '$O/wifi/uart.log'"
 exit $rc

@@ -1,6 +1,7 @@
 # Adapted from a SPI-mode microSD peer (SD Physical Layer Simplified Spec v9, Part 1 7): SDHC, block
 # addressing. Reads sectors from the FAT image named by $SD_IMAGE (made at run time by sim/run.sh, never
-# committed); writes stay in memory. Everything else is as the original.
+# committed); writes stay in memory, unless $SD_WRITEBACK is
+# set: then they also go to the image, so the card can be read back after the run. Everything else is as the original.
 # microSD card in SPI mode (SD Physical Layer Simplified Specification v9,
 # Part 1 §7) as a ScriptedSpiSlave: SDHC (CCS=1, block addressing), 64 MiB,
 # freshly formatted as an empty FAT32 volume so FatFS mounts it and the
@@ -55,7 +56,8 @@ class Slave:
         self.idle = True                                # until ACMD41 completes
         self.app_cmd = False
         self.polls = 0
-        self.img = open(os.environ["SD_IMAGE"], "rb") if os.environ.get("SD_IMAGE") else None
+        self.writeback = bool(os.environ.get("SD_WRITEBACK"))
+        self.img = open(os.environ["SD_IMAGE"], "r+b" if self.writeback else "rb") if os.environ.get("SD_IMAGE") else None
         self.cmd = bytearray()
         self.out = bytearray()                          # queued response bytes
         self.read_block = None                          # next block of a CMD18 stream
@@ -148,6 +150,10 @@ class Slave:
         self.write_buf.append(b)
         if len(self.write_buf) == 1 + 512 + 2:          # token + data + CRC (ignored)
             self.blocks[self.write_block] = bytes(self.write_buf[1:513])
+            if self.writeback:
+                self.img.seek(self.write_block * 512)
+                self.img.write(self.blocks[self.write_block])
+                self.img.flush()
             self.write_buf = bytearray()
             self.write_block = None if self.write_token == TOKEN_START else self.write_block + 1
             self.out = bytearray([TOKEN_ACCEPTED])      # data response on the next byte, then busy

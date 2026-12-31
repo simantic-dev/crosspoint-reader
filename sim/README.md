@@ -49,6 +49,14 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
+**`sim/test.sh`** is the nightly check: eight boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
+Paper Mono, Sticky) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
+them, turns pages from a Bluetooth keyboard, and sends a book over Wi-Fi. It needs `sim` 0.12.1 or later, python3, curl
+and mtools, and takes about 2 minutes. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
+
+**`sim/latest.sh`** replaces the committed images with CrossPoint's newest `develop` CI build, or with any CI run, e.g. a
+pull request's: `sim/latest.sh RUN_ID && sim/test.sh`. `sim/firmware.version` names the build committed here.
+
 **Xteink X3 (ESP32-C3)**: the same `default` image, on `sim/x3.board` (BoardConfig.h `XTEINK_X3`). `sim/x3.yaml`
 boots it, opens demo.epub and turns one page with a side button and one with a front button; `sim/test.sh` checks it.
 The firmware calls the board an X3 by itself, from the three I2C parts it finds (BQ27220 gauge, DS3231 clock, QMI8658
@@ -58,7 +66,7 @@ Panel frames are dumped in the 792x528 glass orientation; rotate them 90 degrees
 - `"variant": "uc8279"` models the later units' controller. Its black-and-white pages show; its grey waveforms are
   not modelled, so no text anti-aliasing.
 
-**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is `pio run -e x4pro` at commit 1ecda606. `sim/x4pro.yaml`
+**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is the `x4pro` build named in `sim/firmware.version`. `sim/x4pro.yaml`
 boots it on `sim/x4pro.board` (BoardConfig.h `XTEINK_X4_PRO`):
 - UC8179 panel on SPI2
 - microSD on SDMMC
