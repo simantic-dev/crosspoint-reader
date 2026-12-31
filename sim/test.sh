@@ -13,11 +13,14 @@
 #   (sim/<board>.yaml, sim/<board>.board). Pass = the board name, SD mounted, those activities, page 1 saved after
 #   the key, the RTC found and read, the IMU initialized, the gauge/PMIC read by the firmware (its battery level
 #   on the I2C trace), no fault or not-found lines.
+# - Onyx Picco (ESP32-S3): boot -> Home -> tap Browse Files -> tap demo.epub -> DOWN key to page 2 (sim/picco.yaml).
+#   Pass = as above, plus the panel ID read, the TMA525C's capability query, the frontlight driver set up and the
+#   charger status read. The battery is an ADC pin, not a gauge: its percentage shows only in the frames.
 # - Features (sim/checks/): deep sleep and wake back into the same page on the X4 and X4 Pro, page turns by a paired
 #   Bluetooth keyboard, and a book uploaded over Wi-Fi through the reader's own web server, then opened.
 # SD images are built from sim/mkepub.py with mtools. FRAMES=<dir> keeps the S3 boards' panel frames in
 # <dir>/<board>/ (PGM; sim/frame2png.py: --transpose for the SSD1677 boards, rotate 90 deg clockwise for the
-# UC8179 ones, x4pro and x4c).
+# UC8179 ones, x4pro and x4c; --transpose for picco too).
 cd "$(dirname "$0")/.." || exit 1
 SIM=${SIM:-sim}
 O=$(mktemp -d) || exit 1
@@ -38,12 +41,12 @@ feature() { # <case in sim/checks/cases.py>
 # Three workers: at most three sims at once.
 (run pages x4; run x3 x3; run x4pro x4pro; run ws397 ws397; run x4c x4c) &
 a=$!
-(run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky; feature wake-x4) &
+(run papermono papermono; run metalio_eink4 metalio_eink4; run sticky sticky; run picco picco; feature wake-x4) &
 b=$!
 feature wifi; feature bluetooth; feature wake-x4pro
 wait $a $b
 if [ -n "$FRAMES" ]; then
-  for b in x4pro x4c ws397 metalio_eink4 papermono sticky; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
+  for b in x4pro x4c ws397 metalio_eink4 papermono sticky picco; do mkdir -p "$FRAMES/$b" && cp "$O/$b"/*.pgm "$FRAMES/$b/"; done
 fi
 
 rc=0
@@ -119,6 +122,13 @@ echo "Seeed Sticky (GT911 taps, DOWN key, SD on the panel's SPI bus)"
 s3 sticky sticky "SD card detected"
 check "CMD 0x70 probe picks SSD1677" "has sticky 'BUSY idle low: SSD1677'"
 check "BQ27220 battery 66 % read" "battery sticky '0x55 len=1 data=2C' '0x55 len=2 data=42 00'"
+
+echo "Onyx Picco (TMA525C taps, DOWN key)"
+s3 picco picco "SDMMC card mounted"
+check "panel ID read" "has picco 'Picco panel DEPG0397'"
+check "TMA525C touch found" "has picco 'Picco touch reports up to 2 contacts'"
+check "frontlight driver found" "has picco 'Frontlight up:' && ! has picco 'Picco frontlight'"
+check "SGM41562 charger status read" "battery picco '0x03 len=1 data=08' '0x03 len=1 data=00'"
 
 for b in wake-x4 wake-x4pro; do
   echo "Sleep and wake ($b)"

@@ -49,8 +49,8 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
-**`sim/test.sh`** is the nightly check: eight boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
-Paper Mono, Sticky) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
+**`sim/test.sh`** is the nightly check: nine boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
+Paper Mono, Sticky, Picco) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
 them, turns pages from a Bluetooth keyboard, and sends a book over Wi-Fi. It needs `sim` 0.12.1 or later, python3, curl
 and mtools, and takes about 2 minutes. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
 
@@ -105,6 +105,13 @@ Each one boots, opens demo.epub and turns to page 2 with the board's own page ke
   tells SSD1677 from SSD2677 by BUSY's idle level).
 - Paper Mono and Sticky taps need pyrite#7234 (touch INT/RST/power lines on the S3).
 - SSD1677 frames read as held with `sim/frame2png.py --transpose`.
+
+**Onyx Picco / BOOX Tiles** (`picco`, develop 82ff6e63, `sim/picco.board`): boots, mounts the card, opens demo.epub by
+touch and turns the page with the DOWN key. Simplified: the panel ID a real unit returns is not documented, so the
+board file answers one the driver reads as DEPG0397; the TMA525C (`sim/peers/tma525c.py`) is built from the driver
+source, one finger, application mode only; the newer units' FT6336U touch and AW32001 charger are not modelled; the
+charger and frontlight are plain registers. The panel peer's linear ink model leaves a faint ghost of the boot logo on
+Home. Frames read upright with `sim/frame2png.py --transpose`.
 
 `sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
 the firmware sleeps as after a USB-power boot.
