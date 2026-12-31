@@ -1,0 +1,49 @@
+# M5Stack Paper Mono (ESP32-S3), pins and addresses from CrossPoint's freeink-sdk BoardConfig.h PAPER_MONO.
+# Peers in sim/peers are copies of simantic-dev/sim-fixtures ones.
+
+# microSD on the SDMMC host, 4-bit (CLK 13, CMD 12, D0-D3 11/10/9/8), the scripted card as on the X4 Pro.
+card: SD.ScriptedSdCard @ sdmmc
+    file: "sim/peers/sd_card.py"
+
+# SSD1677 800x480 panel on GP-SPI2 (SCLK 15, MOSI 14, CS 16, DC 17, BUSY 18). Its power and reset are IOE1 pins
+# (IO3, IO5), so the panel peer answers from power-on.
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/ssd1677.py"
+    numberOfGpios: 3
+    2 -> gpio@18
+
+# One system I2C bus SDA 47 / SCL 48: M5PM1 power controller 0x6E (battery), M5IOE1 expander 0x6F (rails, IO1 =
+# card detect, low with a card), RX8130CE RTC 0x32, BMI270 IMU 0x68, FT6336U touch 0x38 (INT GPIO4).
+pm1: I2C.ScriptedI2cSlave @ i2c0 0x6E
+    file: "sim/peers/m5pm1.py"
+    config: "{\"battery_mv\": 3950, \"vin_mv\": 5000}"
+
+ioe1: I2C.ScriptedI2cSlave @ i2c0 0x6F
+    file: "sim/peers/m5ioe1.py"
+    config: "{\"inputs\": {\"1\": 0}}"
+
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x32
+    file: "sim/peers/rx8130.py"
+    config: "{\"time\": \"2026-12-20T10:30:00\"}"
+
+imu: I2C.ScriptedI2cSlave @ i2c0 0x68
+    file: "sim/peers/bmi270.py"
+
+# Touches in the FT6336U's own portrait frame (0..479 x 0..799; the firmware maps x = rawY, y = 479 - rawX onto
+# the framebuffer): tap Browse Files at 12 s, tap demo.epub at 18 s.
+touch: I2C.ScriptedI2cSlave @ i2c0 0x38
+    file: "sim/peers/ft5x06.py"
+    numberOfGpios: 1
+    config: "{\"touches\": [{\"at_ms\": 12000, \"x\": 239, \"y\": 345, \"for_ms\": 100}, {\"at_ms\": 18000, \"x\": 250, \"y\": 140, \"for_ms\": 100}]}"
+    0 -> gpio@4
+
+# The two side keys, active low: DOWN GPIO3 at 23 s turns the page (UP is GPIO2).
+btn: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 1, \"1\": 1}, \"holds\": [{\"line\": 1, \"at_ms\": 23000, \"for_ms\": 150, \"level\": 0}]}"
+    numberOfGpios: 2
+    0 -> gpio@2
+    1 -> gpio@3
+
+gpio:
+    17 -> epd@1

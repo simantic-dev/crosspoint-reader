@@ -1,0 +1,8 @@
+# Xteink X4 Classic walkthrough, deterministic, unpaced: boot -> Home -> Confirm (Browse Files) -> Confirm
+# (demo.epub) -> Down to page 2 (scripted buttons in sim/x4c.board). Needs $SD_IMAGE (sim/test.sh makes it).
+machines:
+  x4c:
+    mcu: ESP32-S3-WROOM-1-N16R8
+    elf: x4c.factory.bin
+    overlay: x4c.board
+timeout: 12

@@ -1,0 +1,42 @@
+# Metalio E-Ink 4 (ESP32-S3), pins and addresses from CrossPoint's freeink-sdk BoardConfig.h METALIO_EINK4.
+# Peers in sim/peers are copies of simantic-dev/sim-fixtures ones.
+
+# microSD on the SDMMC host, 1-bit (CLK 38, CMD 40, D0 39), the scripted card as on the X4 Pro.
+card: SD.ScriptedSdCard @ sdmmc
+    file: "sim/peers/sd_card.py"
+
+# SSD1677 800x480 panel (GDEM0397T81) on GP-SPI2 (SCK 14, MOSI 8, CS 45, DC 13, RST 18, BUSY 9).
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/ssd1677.py"
+    numberOfGpios: 3
+    2 -> gpio@9
+
+# One I2C bus SDA 41 / SCL 42. The TCA9555 rail expander at 0x20 gates every other part's begin(): a register
+# file with its power-on values stands in for it. CST816S touch 0x15 (INT GPIO1), BQ27220 gauge 0x55,
+# SC7A20H accelerometer 0x19, PCF8563 RTC 0x51.
+expander: I2C.ScriptedI2cSlave @ i2c0 0x20
+    file: "sim/peers/regfile.py"
+    config: "{\"regs\": {\"0x00\": 255, \"0x01\": 255, \"0x02\": 255, \"0x03\": 255, \"0x06\": 255, \"0x07\": 255}}"
+
+# Touches in the CST816S's own portrait frame (0..479 x 0..799; the firmware maps x = rawY, y = 479 - rawX onto
+# the panel): tap Browse Files at 5.6 s, tap demo.epub at 8 s, then the NEXT cover key below the glass
+# (raw 240, 900) at 16 s turns the page.
+touch: I2C.ScriptedI2cSlave @ i2c0 0x15
+    file: "sim/peers/cst816s.py"
+    numberOfGpios: 1
+    config: "{\"touches\": [{\"at_ms\": 5600, \"x\": 239, \"y\": 345, \"for_ms\": 100}, {\"at_ms\": 8000, \"x\": 250, \"y\": 140, \"for_ms\": 100}, {\"at_ms\": 16000, \"x\": 240, \"y\": 900, \"for_ms\": 150}]}"
+    0 -> gpio@1
+
+gauge: I2C.ScriptedI2cSlave @ i2c0 0x55
+    file: "sim/peers/bq27220.py"
+    config: "{\"voltage_mv\": 3880, \"soc\": 66}"
+
+accel: I2C.ScriptedI2cSlave @ i2c0 0x19
+    file: "sim/peers/sc7a20h.py"
+
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x51
+    file: "sim/peers/pcf8563.py"
+    config: "{\"start\": \"2026-12-20T09:30:00\"}"
+
+gpio:
+    13 -> epd@1

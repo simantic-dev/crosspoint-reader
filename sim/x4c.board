@@ -1,0 +1,43 @@
+# Xteink X4 Classic (ESP32-S3, X4 Pro board without touch or frontlight), pins and addresses from CrossPoint's
+# freeink-sdk BoardConfig.h XTEINK_X4_CLASSIC. Peers in sim/peers are copies of simantic-dev/sim-fixtures ones.
+
+# microSD on the SDMMC host, 1-bit (CLK 41, CMD 42, D0 40), the scripted card as on the X4 Pro.
+card: SD.ScriptedSdCard @ sdmmc
+    file: "sim/peers/sd_card.py"
+
+# Panel on GP-SPI2 (SCLK 12, MOSI 11, CS 13, DC 14, RST 10, BUSY 18). The X4C firmware reads VER by bit-banging
+# a 3-wire read and picks the driver from its third byte (01 = UC8179); with no answer and no NVS screenType it
+# assumes UC8279, so an SSD1677 X4C is only selected by a stock-written hw_calib/screenType. This is the UC8179
+# variant (VER 00 00 01, as on the X4 Pro unit).
+epd: SPI.ScriptedSpiSlave @ spi2
+    file: "sim/peers/uc8179.py"
+    numberOfGpios: 7
+    2 -> gpio@18
+    5 -> gpio@11
+
+# Shared I2C bus SDA 39 / SCL 38: BM8563 RTC 0x51 (PCF8563 register set), CW2017 gauge 0x63, QMI8658 IMU 0x6B.
+rtc: I2C.ScriptedI2cSlave @ i2c0 0x51
+    file: "sim/peers/pcf8563.py"
+    config: "{\"start\": \"2026-12-20T09:30:00\"}"
+
+gauge: I2C.ScriptedI2cSlave @ i2c0 0x63
+    file: "sim/peers/cw2017.py"
+    config: "{\"cell_mv\": 3900, \"soc\": 78.5}"
+
+imu: I2C.ScriptedI2cSlave @ i2c0 0x6B
+    file: "sim/peers/qmi8658.py"
+
+# Buttons, all active low: confirm GPIO8 at 4.7 s (Browse Files) and 6.5 s (demo.epub), down/next GPIO7 at 10 s.
+btn: Scripted.ScriptedGpioPeer @ none
+    file: "sim/peers/pin_script.py"
+    config: "{\"idle\": {\"0\": 1, \"1\": 1}, \"holds\": [{\"line\": 0, \"at_ms\": 4700, \"for_ms\": 150, \"level\": 0}, {\"line\": 0, \"at_ms\": 6500, \"for_ms\": 150, \"level\": 0}, {\"line\": 1, \"at_ms\": 10000, \"for_ms\": 150, \"level\": 0}]}"
+    numberOfGpios: 2
+    0 -> gpio@8
+    1 -> gpio@7
+
+gpio:
+    13 -> epd@0
+    14 -> epd@1
+    12 -> epd@3
+    11 -> epd@4
+    10 -> epd@6

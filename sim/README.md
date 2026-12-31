@@ -49,7 +49,24 @@ refresh. A refresh after a custom waveform (0x32) is CrossPoint's grayscale pass
 frame dumps, not in the live page. `sim/pages.yaml` presses the same buttons as scripted ADC
 voltages in virtual time, so it does not depend on host load the way `run.sh`'s wall-clock presses do.
 
-**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is `pio run -e x4pro` at commit 1ecda606. `sim/x4pro.yaml`
+**`sim/test.sh`** is the nightly check: eight boards (X4, X3, X4 Pro, X4 Classic, Waveshare 3.97, Metalio E-Ink 4,
+Paper Mono, Sticky) boot, open a book and turn pages, then `sim/checks/` puts the X4 and X4 Pro to deep sleep and wakes
+them, turns pages from a Bluetooth keyboard, and sends a book over Wi-Fi. It needs `sim` 0.12.1 or later, python3, curl
+and mtools, and takes about 2 minutes. `python3 sim/checks/run.py wifi out` runs one feature and keeps its logs and pictures.
+
+**`sim/latest.sh`** replaces the committed images with CrossPoint's newest `develop` CI build, or with any CI run, e.g. a
+pull request's: `sim/latest.sh RUN_ID && sim/test.sh`. `sim/firmware.version` names the build committed here.
+
+**Xteink X3 (ESP32-C3)**: the same `default` image, on `sim/x3.board` (BoardConfig.h `XTEINK_X3`). `sim/x3.yaml`
+boots it, opens demo.epub and turns one page with a side button and one with a front button; `sim/test.sh` checks it.
+The firmware calls the board an X3 by itself, from the three I2C parts it finds (BQ27220 gauge, DS3231 clock, QMI8658
+motion sensor), and reads the panel ID (`sim/peers/uc8253.py`, 792x528; `sim/peers/x3_spi.py` is the shared SPI2 bus).
+Panel frames are dumped in the 792x528 glass orientation; rotate them 90 degrees clockwise to read the portrait page.
+- The panel's grey levels and refresh time are a model, as on the X4.
+- `"variant": "uc8279"` models the later units' controller. Its black-and-white pages show; its grey waveforms are
+  not modelled, so no text anti-aliasing.
+
+**X4 Pro (ESP32-S3)**: `sim/x4pro.factory.bin` is the `x4pro` build named in `sim/firmware.version`. `sim/x4pro.yaml`
 boots it on `sim/x4pro.board` (BoardConfig.h `XTEINK_X4_PRO`):
 - UC8179 panel on SPI2
 - microSD on SDMMC
@@ -68,6 +85,26 @@ portrait page. Workarounds on current `sim`:
 - Grey levels: a refresh with register LUTs (CrossPoint's one-pass text anti-aliasing) runs the loaded waveform
   per pixel ({NEW, OLD} bits, CDI DDX table) and dumps 8-bit levels. The ink response (18 frames for a full swing,
   linear, clamped) is a modelled simplification, not measured on the glass.
+
+**More ESP32-S3 boards**: `sim/<board>.factory.bin` is `pio run -e <board>` at commit 1ecda606, booted by
+`sim/<board>.yaml` on `sim/<board>.board` (pins and addresses from the BoardConfig.h profile named in each board file).
+Each one boots, opens demo.epub and turns to page 2 with the board's own page key; `sim/test.sh` checks them.
+
+| Board (env) | Panel | SD | Navigation, page key | RTC, IMU, battery |
+| --- | --- | --- | --- | --- |
+| Xteink X4 Classic (`x4c`) | UC8179 (VER probe id 01) | SDMMC 1-bit | buttons OK, DOWN GPIO7 | BM8563, QMI8658, CW2017 |
+| Waveshare ESP32-S3-ePaper-3.97 (`ws397`) | SSD1677, rail = AXP2101 ALDO3 | SDMMC 4-bit | buttons OK, DOWN GPIO6 | PCF85063, QMI8658, AXP2101 |
+| Metalio E-Ink 4 (`metalio_eink4`) | SSD1677 | SDMMC 1-bit | CST816S taps, NEXT cover key | PCF8563, SC7A20H, BQ27220 |
+| M5Stack Paper Mono (`papermono`) | SSD1677, ROTATE_180 profile | SDMMC 4-bit | FT6336U taps, DOWN GPIO3 | RX8130CE, BMI270, M5PM1 |
+| Seeed Sticky (`sticky`) | SSD1677 (CMD 0x70 probe) | SPI, shares the panel bus | GT911 taps, DOWN GPIO6 | PCF8563, LSM6DS3, BQ27220 |
+
+- The X4 Classic reads the panel ID and, with no answer and no NVS `hw_calib/screenType`, assumes a UC8279, so the
+  board file carries the UC8179 variant; an SSD1677 X4C is only picked by a stock-written screenType.
+- The SSD1677 peer models data entry X decrement (a byte's MSB lands on the highest of its 8 pixels) and the 0x01
+  TB gate-scan flip, which the Paper Mono's 180-degree profile uses, and drives BUSY low from power-on (the Sticky
+  tells SSD1677 from SSD2677 by BUSY's idle level).
+- Paper Mono and Sticky taps need pyrite#7234 (touch INT/RST/power lines on the S3).
+- SSD1677 frames read as held with `sim/frame2png.py --transpose`.
 
 `sim/x4.board` holds GPIO20 (USB detect) low with its button peer. Left undriven, sims after 0.11.7 read it high, and
 the firmware sleeps as after a USB-power boot.

@@ -16,6 +16,9 @@
 # Control port: get property "state" ({"n": plain BW refreshes}) or "frame" ({"n", "w": 800, "h": 480, "bits":
 # base64 of the BW plane at the last plain refresh, RAM layout, bit 1 = white}) on the bus peer's board name.
 # A refresh after a custom waveform (0x32, CrossPoint's grayscale pass) does not replace the shown page.
+# Mirroring (CrossPoint's 180-degree mounts, e.g. Paper Mono): with data entry X decrement (0x11 bit 0 clear) the
+# counter walks pixels right to left, so a byte's MSB lands on the highest pixel of its 8; driver output control
+# (0x01) byte 3 bit 0 (TB) scans the gates bottom to top, so RAM row y shows on glass row 479 - y.
 # Not modelled: OTP waveform contents (an OTP refresh ends at the BW plane), the temperature/OTP commands.
 import base64
 import os
@@ -24,6 +27,7 @@ W, H = 800, 480
 WB = W // 8
 DC_LINE, BUSY_LINE = 1, 2
 FULL_US, POWER_US = 1_600_000, 150_000
+_REV8 = bytes(int("{:08b}".format(i)[::-1], 2) for i in range(256))
 _BW = [bytes(255 if b >> (7 - i) & 1 else 0 for i in range(8)) for b in range(256)]
 
 
@@ -63,6 +67,7 @@ class Slave:
         self.n = 0              # data byte index within the command
         self.p = 0              # 16-bit parameter assembly
         self.mode = 0x03
+        self.scan = 0x00        # 0x01 byte 3: bit 0 TB (gate scan bottom to top)
         self.xs = self.xe = self.x = 0
         self.ys = self.ye = self.y = 0
         self.upd = 0xFF
@@ -77,6 +82,7 @@ class Slave:
         self.shown = bytes(self.bw)
         self.shown_n = 0        # plain BW refreshes: what "state"/"frame" report
         self.path = os.environ.get("EPD_DUMP", "sim/out/epd")
+        ctx.gpio(BUSY_LINE).set(False)   # BUSY is active high: idle low from power-on (Sticky's probe reads it)
 
     def on_gpio(self, line, level):
         if line == DC_LINE:
@@ -88,7 +94,7 @@ class Slave:
             if v == 0x32:
                 self.lut = True
             if v == 0x12:
-                self.mode, self.upd, self.ctrl1, self.lut = 3, 0xFF, 0x00, False
+                self.mode, self.upd, self.ctrl1, self.lut, self.scan = 3, 0xFF, 0x00, False, 0x00
             elif v == 0x20:
                 self._activate()
             return 0
@@ -96,7 +102,7 @@ class Slave:
         self.n += 1
         if c in (0x24, 0x26):
             if 0 <= self.y < H and 0 <= self.x < WB:
-                (self.bw if c == 0x24 else self.red)[self.y * WB + self.x] = v
+                (self.bw if c == 0x24 else self.red)[self.y * WB + self.x] = v if self.mode & 1 else _REV8[v]
             self._advance()
         elif c == 0x22 and n == 0:
             self.upd = v
@@ -104,6 +110,8 @@ class Slave:
             self.ctrl1 = v
         elif c == 0x32 and n < len(self.lutreg):
             self.lutreg[n] = v
+        elif c == 0x01 and n == 2:
+            self.scan = v
         elif c == 0x11:
             self.mode = v
         elif c in (0x44, 0x45, 0x4E, 0x4F):
@@ -143,7 +151,7 @@ class Slave:
             if self.lut:
                 self._drive()
             else:
-                self.glass[:] = b"".join(_BW[b] for b in self.bw)
+                self.glass[:] = b"".join(_BW[b] for b in self._gates(self.bw))
                 # "state"/"frame" report the BW page of the last OTP refresh, not register-waveform (grey) passes.
                 self.shown = bytes(self.bw)
                 self.shown_n += 1
@@ -158,12 +166,18 @@ class Slave:
     def _drive(self):
         vcom = _frames(self.lutreg, 4, (0, 1, -1, 0))
         maps = [_level_map(_frames(self.lutreg, m, (0, 1, -1, 1)), vcom, self.sat) for m in range(4)]
-        red, bw, g = _opt(self.red, self.ctrl1 >> 4), _opt(self.bw, self.ctrl1 & 0x0F), self.glass
+        red, bw, g = self._gates(_opt(self.red, self.ctrl1 >> 4)), self._gates(_opt(self.bw, self.ctrl1 & 0x0F)), self.glass
         for i in range(WB * H):
             r, b, p = red[i], bw[i], i * 8
             for k in range(8):
                 sh = 7 - k
                 g[p + k] = maps[(r >> sh & 1) * 2 + (b >> sh & 1)][g[p + k]]
+
+    def _gates(self, plane):
+        """RAM plane in glass row order (TB reverses the gate scan)."""
+        if not self.scan & 1:
+            return plane
+        return b"".join(plane[y * WB:(y + 1) * WB] for y in range(H - 1, -1, -1))
 
     def on_timer(self):
         self.ctx.gpio(BUSY_LINE).set(False)
@@ -218,4 +232,10 @@ if __name__ == "__main__":
     assert s.get_property("state")["n"] == 1                 # a grey pass is not a new shown page
     cmd(0x22, 0xF7); cmd(0x20)                               # OTP reload: back to the BW plane
     assert frame(3)[W:W + 16] == bytes([255 if 0x404A >> (15 - i) & 1 else 0 for i in range(16)])
+    cmd(0x12); cmd(0x01, 0xDF, 0x01, 0x03); cmd(0x11, 0x00)  # TB flip, X dec
+    cmd(0x44, 0x1F, 0x03, 0x10, 0x03); cmd(0x45, 0, 0, 0, 0); cmd(0x4E, 0x1F, 0x03); cmd(0x4F, 0, 0)
+    cmd(0x24, 0x7F, 0xFE)                            # RAM row 0 (bit 0 = black): pixels 799 and 784 black
+    cmd(0x22, 0xF7); cmd(0x20)
+    last = frame(4)[(H - 1) * W:]                    # TB: RAM row 0 is the bottom glass row
+    assert [i for i in range(784, W) if not last[i]] == [784, 799], [i for i in range(784, W) if not last[i]]
     print("ssd1677 selftest ok")
