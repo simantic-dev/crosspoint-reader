@@ -41,15 +41,20 @@ SESSIONS = {
     "plugins": dict(card=cards.plugins, settings={"pluginsEnabled": 1}, steps=""">Home down*2 confirm >PluginCatalog
         down confirm >DessenApp back <DessenApp up confirm confirm >PluginHubInstall"""),
     "usb": dict(steps=""">Home up*2 confirm >CrossPointWebServer >NetworkModeSelection up confirm >UsbDrive"""),
-    "calibre": dict(steps=""">Home up*2 confirm >NetworkModeSelection down confirm >CalibreConnect >WifiSelection"""),
+    "calibre": dict(card=cards.wifi, wifi=True, steps=""">Home up*2 confirm >NetworkModeSelection down confirm >CalibreConnect >WifiSelection
+        ~Web_server_started"""),
     "updates": dict(steps=""">Home up confirm >SettingsList confirm >Settings up*3 confirm >OtaUpdate >WifiSelection"""),
     "fonts": dict(steps=""">Home up confirm >SettingsList down*2 confirm >Settings down confirm >FontDownload >WifiSelection"""),
-    "clock": dict(steps=""">Home up confirm >SettingsList confirm >Settings up*4 confirm >ClockSettings up confirm >ClockSync"""),
-    "opds": dict(card=cards.opds, wifi=True, steps=""">Home down*2 confirm >OpdsBookBrowser ~200 pause:4 confirm >Details"""),
+    # clockHasBeenSynced: otherwise joining Wi-Fi already sets the clock, before the ClockSync screen does.
+    "clock": dict(card=cards.wifi, wifi=True, settings={"clockHasBeenSynced": 1}, steps=""">Home up confirm >SettingsList confirm >Settings
+        up*4 confirm >ClockSettings up confirm >WifiSelection ~RTC_set_to >ClockSync"""),
+    "opds": dict(card=cards.opds, wifi=True, steps=""">Home down*2 confirm ~(Atom) >OpdsBookBrowser confirm >Details
+        confirm ~Downloaded ~(Atom)"""),
     "kosync": dict(card=cards.kosync, wifi=True, steps=""">Home up confirm >SettingsList up confirm >Settings down*2 confirm
-        >KOReaderSettings up confirm >KOReaderAuth"""),
+        >KOReaderSettings up confirm ~Auth_response:_200 >KOReaderAuth"""),
     "kosync-book": dict(card=cards.kosync, wifi=True, settings={"longPressMenuFunction": 0}, steps=""">Home confirm >FileBrowser
-        confirm >EpubReader pause:6 hold:confirm >KOReaderSync"""),
+        confirm >EpubReader pause:6 hold:confirm
+        ~Get_progress_response:_404 >KOReaderSync confirm ~Update_progress_response:_200"""),
     "sleep": dict(steps=">Home hold:power >Sleep"),
     "no-card": dict(no_card=True, steps=">FullScreenMessage"),
     "crash": dict(crash=True, steps=">Home >Crash"),

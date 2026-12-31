@@ -3,7 +3,7 @@
 #
 # config: {"log": path, "out": path, "keys": {"confirm": 0, ...}, "steps": [...]}; key lines are active low.
 # Steps: "down" press; "down*3" three presses; "hold:back" 1.5 s press; ">Settings" wait for CrossPoint to enter that
-# screen, "<Settings" to leave it; "~text" wait for a log line holding text; "pause:2" seconds.
+# screen, "<Settings" to leave it; "~some_text" wait for the log to hold "some text"; "pause:2" seconds.
 # Waits look at the log since the last press, give up after 20 s, and are followed by 1.5 s for the panel to draw.
 # Writes one line per event to "out"; the last is DONE or "FAIL <step>".
 POLL, PRESS, GAP, SETTLE, LIMIT = 50_000, 150_000, 450_000, 1_500_000, 20_000_000  # us
@@ -42,7 +42,7 @@ class Slave:
         s, now = self.steps[0], self.ctx.now_us
         self.since = self.since or now
         if s[0] in "><~":
-            want = {">": "Entering activity: %s\n", "<": "Exiting activity: %s\n", "~": "%s"}[s[0]] % s[1:]
+            want = {">": "Entering activity: %s\n", "<": "Exiting activity: %s\n", "~": "%s"}[s[0]] % s[1:].replace("_", " ")
             if want not in self.seen.replace("\r", ""):
                 if now - self.since > LIMIT:
                     self.note("FAIL " + s)

@@ -41,7 +41,7 @@ def plugins(card):
     open(d + "/app.bin", "wb").write(struct.pack("<4sIII", b"DSN1", 0x10000, 16, 1) + code(16 + len(code(0))) + text)
     json.dump({"title": "Hello", "description": "Test app"}, open(d + "/manifest.json", "w"))
 
-def wifi(card): _json(card, "wifi", {"lastConnectedSsid": "simnet", "credentials": [{"ssid": "simnet", "password": "11111111"}]})
+def wifi(card, url=None): _json(card, "wifi", {"lastConnectedSsid": "simnet", "credentials": [{"ssid": "simnet", "password": "11111111"}]})
 
 def opds(card, url):
     wifi(card); _json(card, "opds", {"servers": [{"name": "Test", "url": url + "/opds"}]})
